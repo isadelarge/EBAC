@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de resultados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  body{background:#f6f6f4;overflow:auto}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 60px}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+  h2{font-size:19px;margin:40px 0 12px}
+  .sub{color:#555;margin:0 0 20px;font-size:15px}
+  .box{background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .kpi b{display:block;font-size:28px;margin-top:4px}
+  .kpi span{font-size:13px;color:#555}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .b{height:42px;padding:0 16px;border-radius:10px;background:#1a1a1a;color:#fff;font-weight:600;font-size:14px}
+  .b2{height:42px;padding:0 16px;border-radius:10px;border:1.5px solid #1a1a1a;font-weight:600;font-size:14px;background:#fff}
+  textarea{width:100%;min-height:70px;border:1.5px solid #cfcfcf;border-radius:10px;padding:10px;font-size:13px;font-family:ui-monospace,monospace}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}
+  th,td{border-bottom:1px solid #e6e6e6;padding:9px 10px;text-align:left;vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#555;background:#fafafa;position:sticky;top:0}
+  td input,td select{width:100%;min-width:90px;border:1px solid #d6d6d6;border-radius:6px;padding:6px;font-size:13px}
+  td textarea{min-height:44px;font-family:inherit;font-size:13px;min-width:220px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}
+  .p-ok{background:#e3f1e8;color:#1f7a45}.p-par{background:#fbefdc;color:#9a5b00}.p-no{background:#fbe3e1;color:#b3261e}
+  .heat{display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start}
+  .ctrl label{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:14px 0 6px}
+  .ctrl select{width:100%;height:42px;border:1.5px solid #cfcfcf;border-radius:10px;padding:0 10px;font-size:14px;background:#fff}
+  .stage{position:relative;width:390px;height:844px;border-radius:28px;overflow:hidden;box-shadow:0 0 0 8px #1a1a1a;background:#fff;margin:8px}
+  .stage .app{position:absolute;inset:0;pointer-events:none}
+  .stage canvas{position:absolute;inset:0;z-index:100;pointer-events:none}
+  .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:#555;margin-top:12px}
+  .legend i{display:block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#2b6cff,#22c55e,#facc15,#ef4444)}
+  .muted2{font-size:13px;color:#666}
+  .quote{border-left:3px solid #1a1a1a;padding:4px 0 4px 12px;margin:10px 0;font-size:15px}
+  .quote span{display:block;font-size:12px;color:#666}
+  @media (max-width:760px){.heat{grid-template-columns:1fr}.stage{transform:scale(.82);transform-origin:0 0;margin-bottom:-150px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Painel do teste de usabilidade</h1>
+  <p class="sub">Carregue os arquivos ou códigos que os participantes te mandaram. Tudo fica salvo só neste navegador.</p>
+
+  <div class="box">
+    <div class="row">
+      <label class="b" style="display:inline-flex;align-items:center;cursor:pointer">Carregar arquivos .json<input type="file" id="files" accept=".json,application/json" multiple hidden></label>
+      <button class="b2" id="ep" hidden>Buscar da planilha</button>
+      <button class="b2" id="clear">Limpar tudo</button>
+      <span class="muted2" id="status"></span>
+    </div>
+    <p class="muted2" style="margin:14px 0 6px">Ou cole aqui os códigos (um por linha, começando com UT1: ou UT0:)</p>
+    <textarea id="codes" placeholder="UT1:H4sIAAAA..."></textarea>
+    <div class="row" style="margin-top:8px"><button class="b2" id="addcodes">Adicionar códigos</button></div>
+  </div>
+
+  <div id="out"></div>
+</div>
+<script src="proto.js"></script>
+<script>
+(function(){
+  'use strict';
+  const P = window.Proto, $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TN = { t1: 'T1 Registrar e dividir despesa', t2: 'T2 Ver quem deve', t3: 'T3 Pagar via Pix', t4: 'T4 Criar grupo com divisão', t5: 'T5 Lembrete de pagamento' };
+  const SCREEN = { home: 'Início (seus grupos)', 'group:g1': 'Grupo República', 'group:g2': 'Grupo Viagem Floripa', 'group:novo': 'Grupo recém-criado', 'saldos:g1': 'Quem deve (República)', 'saldos:g2': 'Quem deve (Viagem)', 'saldos:novo': 'Quem deve (grupo novo)', pend: 'Pendências', nx1: 'Nova despesa', nx2: 'Dividir despesa', expdone: 'Despesa adicionada', 'pay:g2:bia': 'Pagar para Bia', paydone: 'Pagamento registrado', cg1: 'Novo grupo (passo 1)', cg2: 'Novo grupo (passo 2)', atividade: 'Atividade', perfil: 'Perfil', 'expense:nova': 'Detalhe da despesa nova' };
+  const sname = (k) => { const [r, s] = k.split('+'); const SH = { gpick: 'escolher grupo', contacts: 'adicionar pessoas', rem: 'lembretes', gmenu: 'opções do grupo', qr: 'QR Code', banner: 'notificação' }; return (SCREEN[r] || r) + (s ? ` + ${SH[s] || s}` : ''); };
+  const KEY = 'ut-painel', NOTES = 'ut-painel-notas';
+  let data = {}, notes = {};
+  try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); notes = JSON.parse(localStorage.getItem(NOTES) || '{}'); } catch (_) {}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (_) {} };
+  const add = (r) => { if (r && r.id && r.tarefas) { data[r.id] = r; return 1; } return 0; };
+  const status = (t) => ($('#status').textContent = t);
+
+  $('#files').onchange = async (e) => {
+    let n = 0;
+    for (const f of e.target.files) { try { const j = JSON.parse(await f.text()); (Array.isArray(j) ? j : [j]).forEach((r) => (n += add(r))); } catch (_) {} }
+    persist(); status(`${n} participante(s) carregado(s).`); draw(); e.target.value = '';
+  };
+  async function decode(c) {
+    c = c.trim(); if (!c) return null;
+    const [v, b] = [c.slice(0, 4), c.slice(4)];
+    const bin = Uint8Array.from(atob(b), (x) => x.charCodeAt(0));
+    if (v === 'UT1:') return JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    if (v === 'UT0:') return JSON.parse(decodeURIComponent(escape(atob(b))));
+    return null;
+  }
+  $('#addcodes').onclick = async () => {
+    let n = 0;
+    for (const l of $('#codes').value.split(/\s+/)) { try { n += add(await decode(l)); } catch (_) {} }
+    $('#codes').value = ''; persist(); status(`${n} participante(s) carregado(s).`); draw();
+  };
+  $('#clear').onclick = () => { if (confirm('Apagar todos os resultados carregados neste navegador?')) { data = {}; notes = {}; persist(); draw(); } };
+  if (P.CONFIG.endpoint) {
+    $('#ep').hidden = false;
+    $('#ep').onclick = async () => {
+      try { const j = await (await fetch(P.CONFIG.endpoint)).json(); let n = 0; j.forEach((r) => (n += add(typeof r === 'string' ? JSON.parse(r) : r))); persist(); status(`${n} participante(s) da planilha.`); draw(); }
+      catch (e) { status('Não consegui ler a planilha.'); }
+    };
+  }
+
+  const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
+  const f1 = (v, suf = '') => (v == null ? '-' : (Math.round(v * 10) / 10).toString().replace('.', ',') + suf);
+  const sev = (t) => (t.ok === 'nao' ? 5 : t.ok === 'parcial' ? 4 : t.erros >= 3 ? 3 : t.erros >= 1 ? 2 : '');
+  const errDesc = (t) => {
+    const p = [];
+    if (t.pulou) p.push('Pulou a tarefa');
+    if (t.detalhe) p.push(t.detalhe);
+    for (const k in t.errosDesc || {}) p.push(`${t.errosDesc[k]} toque(s) sem ação em ${sname(k)}`);
+    if (t.primeiro && !t.primeiro.certo) p.push(`Primeiro toque fora do caminho esperado: ${t.primeiro.l} (${sname(t.primeiro.s)})`);
+    return p.join('. ');
+  };
+
+  function draw() {
+    const rs = Object.values(data).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    if (!rs.length) { $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Quando alguém terminar o teste, carregue aqui o arquivo ou o código que a pessoa mandou.</p>'; return; }
+    rs.forEach((r, i) => (r.cod = 'P' + (i + 1)));
+    const tasks = Object.keys(TN);
+    const per = tasks.map((id) => {
+      const ts = rs.map((r) => r.tarefas.find((t) => t.id === id)).filter(Boolean);
+      return { id, n: ts.length, ok: avg(ts.map((t) => (t.ok === 'total' ? 1 : 0))), par: avg(ts.map((t) => (t.ok === 'parcial' ? 1 : 0))), tempo: avg(ts.map((t) => t.tempo / 1000)), erros: avg(ts.map((t) => t.erros)), fc: avg(ts.filter((t) => t.primeiro).map((t) => (t.primeiro.certo ? 1 : 0))), seq: avg(ts.map((t) => t.seq).filter(Boolean)) };
+    });
+    const susv = rs.map((r) => r.susScore).filter((v) => v != null), sus = avg(susv);
+    const allOk = avg(rs.flatMap((r) => r.tarefas.map((t) => (t.ok === 'total' ? 1 : 0))));
+    const susTxt = sus == null ? '' : sus >= 80.3 ? 'excelente' : sus >= 68 ? 'acima da média' : sus >= 51 ? 'abaixo da média' : 'ruim';
+
+    let h = `<h2>Resumo</h2><div class="grid">
+      <div class="box kpi"><span>Participantes</span><b>${rs.length}</b></div>
+      <div class="box kpi"><span>Tarefas concluídas</span><b>${f1(allOk * 100, '%')}</b></div>
+      <div class="box kpi"><span>SUS médio</span><b>${f1(sus)}</b><span>${susTxt}</span></div>
+      <div class="box kpi"><span>Toques registrados</span><b>${rs.reduce((s, r) => s + r.cliques.length, 0)}</b></div></div>`;
+
+    h += `<h2>Por tarefa</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Tarefa</th><th>Concluiu</th><th>Parcial</th><th>Tempo médio</th><th>Toques sem ação</th><th>Primeiro toque certo</th><th>Facilidade (SEQ 1 a 7)</th></tr></thead><tbody>
+      ${per.map((p) => `<tr><td>${TN[p.id]}</td><td>${f1(p.ok * 100, '%')}</td><td>${f1(p.par * 100, '%')}</td><td>${f1(p.tempo, 's')}</td><td>${f1(p.erros)}</td><td>${f1(p.fc * 100, '%')}</td><td>${f1(p.seq)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted2">Primeiro toque certo é o teste de primeiro clique: mostra se a pessoa começou pelo caminho esperado. SEQ abaixo de 5,5 indica tarefa difícil.</p>`;
+
+    h += `<h2>Documentação dos resultados</h2><p class="muted2" style="margin-top:-4px">No modelo do módulo. Descrição e severidade vêm sugeridas e você pode editar. Severidade de 1 (cosmético) a 5 (impede a tarefa).</p>
+      <div class="row" style="margin-bottom:10px"><button class="b" id="csv">Baixar planilha (CSV)</button></div>
+      <div class="tbl box" style="padding:0;max-height:560px;overflow:auto"><table><thead><tr><th>Data</th><th>Usuário</th><th>Tarefa</th><th>Conseguiu concluir?</th><th>Tempo</th><th>Nº de erros</th><th>Descrição dos erros</th><th>Severidade</th></tr></thead><tbody>
+      ${rs.flatMap((r) => r.tarefas.map((t) => {
+        const k = r.id + t.id, n = notes[k] || {};
+        const cls = t.ok === 'total' ? 'p-ok' : t.ok === 'parcial' ? 'p-par' : 'p-no';
+        return `<tr><td>${new Date(r.inicio).toLocaleDateString('pt-BR')}</td><td>${r.cod}<br><span class="muted2">${esc(r.nome)}</span></td><td>${TN[t.id]}</td>
+          <td><span class="pill ${cls}">${t.ok === 'total' ? 'S' : t.ok === 'parcial' ? 'Parcial' : 'N'}</span></td><td>${Math.round(t.tempo / 1000)}s</td><td>${t.erros}</td>
+          <td><textarea data-k="${k}" data-f="d">${esc(n.d ?? errDesc(t))}</textarea>${t.comentario ? `<div class="muted2">Comentário: “${esc(t.comentario)}”</div>` : ''}</td>
+          <td><select data-k="${k}" data-f="s"><option value="">-</option>${[1, 2, 3, 4, 5].map((v) => `<option ${String(n.s ?? sev(t)) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`;
+      })).join('')}</tbody></table></div>`;
+
+    const keys = {}; rs.forEach((r) => r.cliques.forEach((c) => (keys[c.s] = (keys[c.s] || 0) + 1)));
+    const ks = Object.keys(keys).sort((a, b) => keys[b] - keys[a]);
+    h += `<h2>Mapa de calor</h2><div class="heat"><div class="ctrl box">
+      <label for="hs">Tela</label><select id="hs">${ks.map((k) => `<option value="${esc(k)}">${esc(sname(k))} (${keys[k]})</option>`).join('')}</select>
+      <label for="ht">Tarefa</label><select id="ht"><option value="">Todas</option>${tasks.map((t) => `<option value="${t}">${TN[t]}</option>`).join('')}</select>
+      <label for="hp">Participante</label><select id="hp"><option value="">Todos</option>${rs.map((r) => `<option value="${r.id}">${r.cod} ${esc(r.nome)}</option>`).join('')}</select>
+      <label for="hm">Visualização</label><select id="hm"><option value="heat">Mapa de calor</option><option value="dots">Pontos (vazado = toque sem ação)</option><option value="first">Só primeiro toque de cada tarefa</option></select>
+      <div class="legend"><span>poucos</span><i></i><span>muitos</span></div>
+      <p class="muted2" id="hn"></p><p class="muted2">A tela é redesenhada com dados de exemplo, então textos e valores podem diferir um pouco do que cada pessoa viu.</p></div>
+      <div><div class="stage" id="stage"><div class="app" id="sapp" style="width:390px;height:844px"></div><canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas></div></div></div>`;
+
+    h += `<h2>Teste de 5 segundos</h2><div class="box">${rs.map((r) => `<div class="quote">${esc(r.cinco || 'Sem resposta')}<span>${r.cod} ${esc(r.nome)}</span></div>`).join('')}</div>`;
+    h += `<h2>O que as pessoas disseram</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="box"><b>O que mais gostaram</b>${rs.filter((r) => r.gostou).map((r) => `<div class="quote">${esc(r.gostou)}<span>${r.cod}</span></div>`).join('') || '<p class="muted2">Nada ainda.</p>'}</div>
+      <div class="box"><b>O que incomodou ou confundiu</b>${rs.filter((r) => r.incomodou).map((r) => `<div class="quote">${esc(r.incomodou)}<span>${r.cod}</span></div>`).join('') || '<p class="muted2">Nada ainda.</p>'}</div></div>`;
+    h += `<h2>Participantes</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Código</th><th>Nome</th><th>Divide com</th><th>Já usou app</th><th>Tela</th><th>SUS</th><th></th></tr></thead><tbody>
+      ${rs.map((r) => `<tr><td>${r.cod}</td><td>${esc(r.nome)}</td><td>${esc(r.perfil.divide || '')}</td><td>${esc(r.perfil.usouApp || '')}</td><td>${r.tela.mobile ? 'Celular' : 'Computador'} ${r.tela.w}px</td><td>${f1(r.susScore)}</td><td><button class="b2" style="height:34px" data-del="${r.id}">Remover</button></td></tr>`).join('')}</tbody></table></div>`;
+    $('#out').innerHTML = h;
+
+    $('#out').querySelectorAll('[data-k]').forEach((el) => (el.oninput = el.onchange = () => { const n = (notes[el.dataset.k] = notes[el.dataset.k] || {}); n[el.dataset.f] = el.value; persist(); }));
+    $('#out').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { delete data[b.dataset.del]; persist(); draw(); }));
+    $('#csv').onclick = () => csv(rs);
+    ['#hs', '#ht', '#hp', '#hm'].forEach((s) => ($(s).onchange = () => heat(rs)));
+    heat(rs);
+  }
+
+  function heat(rs) {
+    const key = $('#hs').value, tf = $('#ht').value, pf = $('#hp').value, mode = $('#hm').value;
+    if (!key) return;
+    $('#sapp').innerHTML = P.render(P.demoState(key));
+    let pts = rs.filter((r) => !pf || r.id === pf).flatMap((r) => r.cliques.filter((c) => c.s === key && (!tf || c.t === tf)).map((c) => ({ ...c, r: r.id })));
+    if (mode === 'first') { const seen = {}; pts = rs.filter((r) => !pf || r.id === pf).flatMap((r) => r.cliques.filter((c) => (!tf || c.t === tf) && !seen[r.id + c.t] && (seen[r.id + c.t] = 1))).filter((c) => c.s === key); }
+    $('#hn').textContent = `${pts.length} toque(s) nesta tela, ${pts.filter((p) => !p.h).length} sem ação.`;
+    const cv = $('#cv'), ctx = cv.getContext('2d'), W = 780, H = 1688, k = 2;
+    ctx.clearRect(0, 0, W, H);
+    const pos = (c) => [c.x * k, (c.b ? 844 - c.y : c.y) * k];
+    if (mode === 'heat') {
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      const o = off.getContext('2d'), rad = 34 * k;
+      pts.forEach((c) => { const [x, y] = pos(c); const g = o.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(0,0,0,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x - rad, y - rad, rad * 2, rad * 2); });
+      const img = o.getImageData(0, 0, W, H), d = img.data;
+      const ramp = [[43, 108, 255], [34, 197, 94], [250, 204, 21], [239, 68, 68]];
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3] / 255; if (!a) continue;
+        const t = Math.min(a * 1.4, 1) * 3, j = Math.min(Math.floor(t), 2), f = t - j, A = ramp[j], B = ramp[j + 1];
+        d[i] = A[0] + (B[0] - A[0]) * f; d[i + 1] = A[1] + (B[1] - A[1]) * f; d[i + 2] = A[2] + (B[2] - A[2]) * f; d[i + 3] = Math.min(255, 60 + a * 400);
+      }
+      ctx.putImageData(img, 0, 0);
+    } else {
+      pts.forEach((c) => { const [x, y] = pos(c); ctx.beginPath(); ctx.arc(x, y, 9 * k, 0, Math.PI * 2); ctx.lineWidth = 3 * k; if (c.h) { ctx.fillStyle = 'rgba(239,68,68,.75)'; ctx.fill(); } else { ctx.strokeStyle = 'rgba(239,68,68,.95)'; ctx.stroke(); } });
+    }
+  }
+
+  function csv(rs) {
+    const rows = [['Data', 'Usuário', 'Nome', 'Tarefa', 'Conseguiu concluir a tarefa?', 'Tempo de conclusão (s)', 'Número de erros', 'Descrição dos erros', 'Severidade', 'Primeiro toque certo', 'SEQ', 'Comentário']];
+    rs.forEach((r) => r.tarefas.forEach((t) => {
+      const n = notes[r.id + t.id] || {};
+      rows.push([new Date(r.inicio).toLocaleDateString('pt-BR'), r.cod, r.nome, TN[t.id], t.ok === 'total' ? 'S' : t.ok === 'parcial' ? 'Parcial' : 'N', Math.round(t.tempo / 1000), t.erros, n.d ?? errDesc(t), n.s ?? sev(t), t.primeiro ? (t.primeiro.certo ? 'Sim' : 'Não') : '', t.seq ?? '', t.comentario || '']);
+    }));
+    const txt = '﻿' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = 'resultados-teste-usabilidade.csv'; a.click();
+  }
+
+  draw();
+})();
+</script>
+</body>
+</html>

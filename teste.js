@@ -1,0 +1,450 @@
+/* Condução do teste: boas-vindas, teste de 5 segundos, tarefas, SEQ, SUS e envio. */
+(function () {
+  'use strict';
+  const P = window.Proto;
+  const root = document.getElementById('root');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => performance.now();
+  const r1 = (v) => Math.round(v * 10) / 10;
+
+  const TASKS = [
+    { id: 't1', nome: 'Registrar uma despesa e dividi-la',
+      cen: 'Você mora numa república com Lucas, Maria e Ana. Hoje você pagou a conta de luz da casa, que deu R$ 200,00.',
+      tar: 'Registre essa conta no app e divida igualmente entre os quatro.' },
+    { id: 't2', nome: 'Ver quem pagou e quem ainda deve',
+      cen: 'Antes de fechar o mês, você quer saber como estão as contas da república.',
+      tar: 'Descubra quanto a Maria ainda te deve. Quando souber, toque em Terminei.', pergunta: true },
+    { id: 't3', nome: 'Pagar sem precisar falar nada',
+      cen: 'Você voltou de uma viagem para Floripa com Bia, Caio e Duda. Ainda falta acertar a sua parte da hospedagem com a Bia.',
+      tar: 'Pague o que você deve para a Bia com Pix e registre o pagamento no app.', banner: true },
+    { id: 't4', nome: 'Configurar o grupo e o método de divisão',
+      cen: 'Você vai dividir um apartamento com a Luana. Como as rendas são diferentes, vocês combinaram que você paga 60% das contas e ela paga 40%.',
+      tar: 'Crie um grupo para as contas do apartamento já com essa divisão.' },
+    { id: 't5', nome: 'Lembrete de pagamento pendente',
+      cen: 'O Lucas ainda não pagou a parte dele das contas da república, e você não quer ficar cobrando.',
+      tar: 'Faça o app lembrar o Lucas por você.' },
+  ];
+  const SUS = [
+    'Eu acho que gostaria de usar este app com frequência.',
+    'Eu achei o app desnecessariamente complexo.',
+    'Eu achei o app fácil de usar.',
+    'Eu acho que precisaria de ajuda de outra pessoa para conseguir usar este app.',
+    'Eu achei que as funções do app estão bem integradas.',
+    'Eu achei que o app tem muita inconsistência.',
+    'Eu imagino que a maioria das pessoas aprenderia a usar este app rapidamente.',
+    'Eu achei o app muito complicado de usar.',
+    'Eu me senti confiante usando o app.',
+    'Eu precisei aprender várias coisas antes de conseguir usar este app.',
+  ];
+
+  const qs = new URLSearchParams(location.search);
+  const R = {
+    v: 1, id: Math.random().toString(36).slice(2, 10), nome: qs.get('p') || '', perfil: {}, inicio: new Date().toISOString(),
+    tela: { w: innerWidth, h: innerHeight, mobile: innerWidth < 600 }, cinco: '', tarefas: [], cliques: [], sus: Array(10).fill(null), susScore: null, gostou: '', incomodou: '',
+  };
+  let st = null, ti = -1, cur = null, base = null, phase = 'welcome', scale = 1, appH = 844, lastKey = '', busy = false, bannerTimer = 0;
+  let appEl = null;
+
+  /* ---------- páginas ---------- */
+  function page(html) { root.innerHTML = `<div class="page"><div class="in">${html}</div></div>`; root.firstChild.scrollTop = 0; }
+
+  function welcome() {
+    phase = 'welcome';
+    const opt = (k, v, l) => `<button class="opt ${R.perfil[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`;
+    page(`<span class="eyebrow">Teste de usabilidade</span>
+      <h1>Obrigada por ajudar a testar este app</h1>
+      <p>É um app para dividir despesas entre casais, amigos e repúblicas. O teste leva uns 10 minutos e tem 5 tarefas curtas.</p>
+      <p>Quem está sendo testado é o app, não você. Se alguma coisa for difícil, é exatamente isso que queremos descobrir. Nenhum dinheiro de verdade é movimentado e algumas telas podem não funcionar por completo.</p>
+      <h2>Seu nome ou apelido</h2><input class="field" id="w-nome" autocomplete="off" value="${esc(R.nome)}" placeholder="Ex.: Ana">
+      <h2>Com quem você divide despesas hoje?</h2><div class="opts">${opt('divide', 'parceiro', 'Parceiro(a)')}${opt('divide', 'amigos', 'Amigos ou república')}${opt('divide', 'familia', 'Família')}${opt('divide', 'ninguem', 'Não divido')}</div>
+      <h2>Já usou algum app para dividir despesas?</h2><div class="opts">${opt('usouApp', 'sim', 'Sim')}${opt('usouApp', 'nao', 'Não')}</div>
+      <button class="consent" id="w-ok" role="checkbox" aria-checked="${!!R.consent}"><span class="chk ${R.consent ? 'on' : ''}">${R.consent ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12.5 4.5 4.5L19 7"/></svg>' : ''}</span><span>Concordo que meus toques e respostas sejam registrados para este estudo, sem gravação de tela ou áudio.</span></button>
+      <button class="btn" id="w-go" ${R.consent && R.perfil.divide && R.perfil.usouApp ? '' : 'disabled'}>Começar</button>`);
+    const nome = document.getElementById('w-nome');
+    nome.oninput = () => (R.nome = nome.value.trim());
+    root.querySelectorAll('.opt').forEach((b) => (b.onclick = () => { R.perfil[b.dataset.k] = b.dataset.v; welcome(); }));
+    document.getElementById('w-ok').onclick = () => { R.consent = !R.consent; welcome(); };
+    document.getElementById('w-go').onclick = () => { if (!R.nome) R.nome = 'Participante'; fiveIntro(); };
+  }
+
+  function fiveIntro() {
+    phase = 'five';
+    page(`<span class="eyebrow">Aquecimento</span><h1>Primeira impressão</h1>
+      <p>Vamos mostrar uma tela do app por 5 segundos. Só observe, não precisa tocar em nada. Depois perguntamos o que você lembra.</p>
+      <button class="btn" id="go">Mostrar a tela</button>`);
+    document.getElementById('go').onclick = fiveShow;
+  }
+  function fiveShow() {
+    st = P.seed();
+    mountApp(false);
+    appEl.classList.add('lock');
+    const c = document.createElement('div'); c.className = 'count'; c.setAttribute('aria-live', 'polite');
+    document.getElementById('vp').appendChild(c);
+    let n = 5; c.textContent = n;
+    const iv = setInterval(() => { n--; c.textContent = n; if (n <= 0) { clearInterval(iv); fiveAsk(); } }, 1000);
+  }
+  function fiveAsk() {
+    page(`<span class="eyebrow">Aquecimento</span><h1>O que você lembra?</h1>
+      <p>Para que você acha que esse app serve? O que chamou sua atenção na tela?</p>
+      <textarea class="field" id="t" placeholder="Escreva com suas palavras"></textarea>
+      <button class="btn" id="go">Continuar</button>`);
+    document.getElementById('go').onclick = () => { R.cinco = document.getElementById('t').value.trim(); st = P.seed(); nextTask(); };
+  }
+
+  function nextTask() {
+    ti++;
+    if (ti >= TASKS.length) return susPage();
+    const t = TASKS[ti];
+    phase = 'intro';
+    page(`<span class="eyebrow">Tarefa ${ti + 1} de ${TASKS.length}</span><h1>${ti === 0 ? 'Vamos começar' : 'Próxima tarefa'}</h1>
+      <div class="scen"><p>${esc(t.cen)}</p><b>${esc(t.tar)}</b></div>
+      <p class="small">Faça do jeito que você faria no seu celular. Se travar, pode tocar em Pular tarefa.</p>
+      <button class="btn" id="go">Começar tarefa</button>`);
+    document.getElementById('go').onclick = startTask;
+  }
+
+  function startTask() {
+    const t = TASKS[ti];
+    phase = 'task'; busy = false;
+    st.nav = ['home']; st.ui = { sheet: null, toast: null, banner: false }; st.draft = null; st.gdraft = null;
+    base = { exps: st.exps.length, pays: st.pays.length, groups: st.groups.length, rems: st.rems.length, auto: st.auto.on };
+    cur = { id: t.id, nome: t.nome, inicio: now(), tempo: 0, ok: 'nao', cliques: 0, erros: 0, primeiro: null, caminho: [], seq: null, comentario: '', resposta: null, errosDesc: {} };
+    lastKey = '';
+    mountApp(true);
+    if (t.banner) bannerTimer = setTimeout(() => { if (phase === 'task') { st.ui.banner = true; draw(); bannerTimer = setTimeout(() => { if (st.ui.banner) { st.ui.banner = false; draw(); } }, 12000); } }, 1200);
+  }
+
+  /* ---------- app dentro da página ---------- */
+  function mountApp(withBar) {
+    const t = TASKS[ti];
+    root.innerHTML = `<div id="run">${withBar ? `<div class="tbar"><span class="tt">Tarefa ${ti + 1}/${TASKS.length}</span>
+      <button id="b-ver">Ver tarefa</button>${t.pergunta ? '<button id="b-fim" class="solid">Terminei</button>' : ''}<button id="b-pular">Pular tarefa</button></div>` : ''}
+      <div id="vp"><div id="app" class="app"></div></div></div>`;
+    appEl = document.getElementById('app');
+    fit();
+    draw();
+    if (withBar) {
+      document.getElementById('b-ver').onclick = () => modal(`<p class="small" style="margin-bottom:6px">Tarefa ${ti + 1}</p><p>${esc(t.cen)}</p><p><b>${esc(t.tar)}</b></p><button class="btn" data-close>Voltar para o app</button>`);
+      document.getElementById('b-pular').onclick = () => modal(`<p><b>Quer pular esta tarefa?</b></p><p class="small">Tudo bem pular. Isso também ajuda a entender onde o app confunde.</p><button class="btn" id="m-pular">Sim, pular</button><button class="btn2" data-close>Continuar tentando</button>`, () => {
+        document.getElementById('m-pular').onclick = () => { cur.pulou = true; finishTask('nao'); };
+      });
+      if (t.pergunta) document.getElementById('b-fim').onclick = askAnswer;
+    }
+    appEl.addEventListener('pointerdown', track, true);
+    appEl.addEventListener('click', onClick);
+    appEl.addEventListener('input', onInput);
+    appEl.addEventListener('change', onInput);
+  }
+
+  function fit() {
+    const run = document.getElementById('run');
+    if (!run) return;
+    const framed = innerWidth >= 640;
+    run.classList.toggle('framed', framed);
+    const W = framed ? 390 : innerWidth;
+    const H = framed ? Math.min(900, innerHeight - 48) : innerHeight;
+    if (framed) { run.style.width = W + 'px'; run.style.height = H + 'px'; } else { run.style.width = ''; run.style.height = ''; }
+    const bar = run.querySelector('.tbar');
+    const vpH = H - (bar ? bar.offsetHeight : 0);
+    scale = W / 390; appH = vpH / scale;
+    appEl.style.width = '390px'; appEl.style.height = appH + 'px'; appEl.style.transform = `scale(${scale})`;
+  }
+  addEventListener('resize', fit);
+
+  function modal(html, after) {
+    const vp = document.getElementById('vp');
+    const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="box" role="dialog" aria-modal="true">${html}</div>`;
+    vp.appendChild(m);
+    m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+    if (after) after(m);
+    return m;
+  }
+
+  function draw() {
+    const key = P.screenKey(st);
+    const scr = appEl.querySelector('.scr');
+    const keep = key === lastKey && scr ? scr.scrollTop : 0;
+    appEl.innerHTML = P.render(st);
+    const ns = appEl.querySelector('.scr');
+    if (ns) ns.scrollTop = keep;
+    if (phase === 'task' && key !== lastKey) cur.caminho.push(key);
+    lastKey = key;
+  }
+
+  function toast(msg) {
+    appEl.querySelectorAll('.toast').forEach((x) => x.remove());
+    const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+    appEl.appendChild(d);
+    setTimeout(() => d.remove(), 2400);
+  }
+
+  function track(e) {
+    if (phase !== 'task' || busy) return;
+    const rect = appEl.getBoundingClientRect();
+    const lx = (e.clientX - rect.left) / scale, ly = (e.clientY - rect.top) / scale;
+    const t = e.target, scr = appEl.querySelector('.scr');
+    let key = P.screenKey(st), y = ly, b = 0;
+    if (t.closest('.banner')) key = key.split('+')[0] + '+banner';
+    else if (t.closest('.sheet,.foot,.fab,.tabs,.toast,.dimmer')) { b = 1; y = appH - ly; }
+    else if (!t.closest('.hdr') && scr) y = ly + scr.scrollTop;
+    const act = t.closest('[data-a],input,select,textarea,label');
+    const label = act ? (act.getAttribute('aria-label') || act.innerText || act.placeholder || act.tagName).replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+    R.cliques.push({ t: cur.id, s: key, x: r1(lx), y: r1(y), b, h: act ? 1 : 0, ms: Math.round(now() - cur.inicio), l: label });
+    cur.cliques++;
+    if (!act) { cur.erros++; cur.errosDesc[key] = (cur.errosDesc[key] || 0) + 1; }
+    if (!cur.primeiro) {
+      const fc = t.closest('[data-fc]');
+      cur.primeiro = { s: key, l: label || 'área sem ação', certo: !!(fc && fc.dataset.fc.split(' ').includes(cur.id)) };
+    }
+  }
+
+  function onInput(e) {
+    const f = e.target.dataset && e.target.dataset.f;
+    if (!f) return;
+    const v = e.target.value, [k, p] = f.split(':');
+    if (['val', 'desc', 'payer', 'date', 'venc'].includes(k)) st.draft[k] = v;
+    else if (k === 'cust') { st.draft.split.custom[p] = v; refreshSplit(); }
+    else if (k === 'pct') { st.draft.split.pct[p] = v; refreshSplit(); }
+    else if (k === 'gname') st.gdraft.name = v;
+    else if (k === 'gpct') { st.gdraft.pct[p] = v; refreshGroupPct(); }
+  }
+  function refreshSplit() {
+    const sh = P.shares(st), el = appEl.querySelector('#nx-total');
+    if (el) { el.className = 'total ' + (sh.ok ? '' : 'bad'); el.innerHTML = sh.ok ? `<span>Total</span><b>${P.brl(sh.tot)} ✓</b>` : `<span>${esc(sh.msg)}</span>`; }
+    for (const p in sh.out) { const a = appEl.querySelector('#amt-' + p); if (a) a.textContent = P.brl(sh.out[p]); }
+    return sh;
+  }
+  function refreshGroupPct() {
+    const d = st.gdraft, tot = ['eu', ...d.members].reduce((s, p) => s + (+d.pct[p] || 0), 0), el = appEl.querySelector('#cg-total');
+    if (el) { el.className = 'total ' + (tot === 100 ? '' : 'bad'); el.innerHTML = tot === 100 ? '<span>Total</span><b>100% ✓</b>' : `<span>As porcentagens somam ${tot}%. Precisam somar 100%.</span>`; }
+    return tot;
+  }
+  const evenPct = (mem) => { const o = {}, b = Math.floor(100 / mem.length); mem.forEach((m) => (o[m] = b)); o[mem[0]] = 100 - b * (mem.length - 1); return o; };
+  const top = () => st.nav[st.nav.length - 1];
+  const log = (t, s) => st.log.push({ t, s });
+
+  function onClick(e) {
+    if (phase !== 'task' && phase !== 'five') return;
+    const el = e.target.closest('[data-a]');
+    if (!el || busy) return;
+    const a = el.dataset.a, d = el.dataset;
+    st.ui.err = '';
+    switch (a) {
+      case 'go': st.ui.sheet = null; if (d.replace) st.nav[st.nav.length - 1] = d.to; else st.nav.push(d.to); break;
+      case 'back':
+        if (st.ui.sheet) { st.ui.sheet = null; break; }
+        if (top() === 'nx1') st.draft = null;
+        if (top() === 'cg1') st.gdraft = null;
+        if (st.nav.length > 1) st.nav.pop();
+        break;
+      case 'home': st.nav = ['home']; break;
+      case 'tab': st.nav = [d.to]; break;
+      case 'newExp': {
+        const g = d.g || (top().startsWith('group:') ? top().split(':')[1] : '');
+        st.draft = { g, val: '', desc: '', payer: 'eu', date: 'Hoje', cat: null, rec: false, venc: 10 };
+        st.nav.push('nx1'); break;
+      }
+      case 'cat': st.draft.cat = d.c; break;
+      case 'rec': st.draft.rec = !st.draft.rec; break;
+      case 'sheet': st.ui.sheet = d.s; if (d.s === 'rem') st.ui.remTmp = { ...st.auto }; break;
+      case 'closesheet': st.ui.sheet = null; break;
+      case 'gpick': if (st.draft.g !== d.g) { st.draft.g = d.g; st.draft.payer = 'eu'; st.draft.split = null; } st.ui.sheet = null; break;
+      case 'nx1next': {
+        const v = P.parse(st.draft.val), g = P.grp(st, st.draft.g);
+        if (!(v > 0)) { st.ui.err = 'Informe o valor da despesa.'; break; }
+        if (!g) { st.ui.err = 'Escolha em qual grupo a despesa entra.'; break; }
+        if (!st.draft.desc.trim()) st.draft.desc = st.draft.cat ? { moradia: 'Moradia', alimentacao: 'Alimentação', transporte: 'Transporte', lazer: 'Lazer', outro: 'Despesa' }[st.draft.cat] : 'Despesa';
+        if (!st.draft.split) { const inc = {}; g.members.forEach((m) => (inc[m] = true)); st.draft.split = { mode: g.method, inc, custom: {}, pct: g.pct ? { ...g.pct } : evenPct(g.members) }; }
+        st.nav.push('nx2'); break;
+      }
+      case 'mode': st.draft.split.mode = d.m; break;
+      case 'inc': st.draft.split.inc[d.p] = !st.draft.split.inc[d.p]; break;
+      case 'nx2ok': {
+        const sh = refreshSplit();
+        if (!sh.ok) { const el2 = appEl.querySelector('#nx-total'); if (el2) el2.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 240); return; }
+        const dr = st.draft, id = 'e' + (++st.seq), parts = {};
+        for (const p in sh.out) if (sh.out[p] > 0) parts[p] = sh.out[p];
+        st.exps.push({ id, g: dr.g, desc: dr.desc, val: P.r2(P.parse(dr.val)), payer: dr.payer, cat: dr.cat || 'outro', when: dr.date === 'Hoje' ? 'agora' : dr.date.toLowerCase(), parts, rec: dr.rec, venc: +dr.venc, novo: true, modo: dr.split.mode });
+        log(`${dr.payer === 'eu' ? 'Você' : P.NAMES[dr.payer]} adicionou ${dr.desc}`, `${P.grp(st, dr.g).name} • agora`);
+        st.lastExp = id; st.draft = null; st.nav = ['home', 'group:' + dr.g, 'expdone']; break;
+      }
+      case 'remind': st.rems.push({ to: d.p, g: d.g }); log(`Lembrete enviado para ${P.NAMES[d.p]}`, `${P.grp(st, d.g).name} • agora`); draw(); toast(`O app lembrou ${P.NAMES[d.p]} por você`); check(); return;
+      case 'copypix': try { navigator.clipboard && navigator.clipboard.writeText(d.k); } catch (_) {} toast('Chave Pix copiada'); return;
+      case 'pay': {
+        const ref = st.exps.filter((x) => x.g === d.g && x.payer === d.to && x.parts.eu).map((x) => x.desc).join(', ') || 'despesas do grupo';
+        const p = { g: d.g, from: 'eu', to: d.to, val: +d.v, ref, status: 'aguardando' };
+        st.pays.push(p); st.lastPay = p; log(`Você registrou um pagamento para ${P.NAMES[d.to]}`, `${P.grp(st, d.g).name} • aguardando confirmação`);
+        st.nav = ['home', 'paydone']; break;
+      }
+      case 'newGroup': st.gdraft = { name: '', members: [], method: 'igual', pct: {} }; st.nav.push('cg1'); break;
+      case 'cpick': { const m = st.gdraft.members, i = m.indexOf(d.p); if (i < 0) m.push(d.p); else m.splice(i, 1); break; }
+      case 'unpick': st.gdraft.members = st.gdraft.members.filter((x) => x !== d.p); break;
+      case 'cg1next': {
+        const g = st.gdraft;
+        if (!g.name.trim()) { st.ui.err = 'Dê um nome ao grupo.'; break; }
+        if (!g.members.length) { st.ui.err = 'Adicione pelo menos 1 pessoa.'; break; }
+        g.pct = evenPct(['eu', ...g.members]);
+        st.nav.push('cg2'); break;
+      }
+      case 'gmethod': st.gdraft.method = d.m; break;
+      case 'cgok': {
+        const g = st.gdraft;
+        if (g.method === 'prop' && refreshGroupPct() !== 100) return;
+        const id = 'g' + (++st.seq), members = ['eu', ...g.members], pct = {};
+        members.forEach((m) => (pct[m] = +g.pct[m] || 0));
+        st.groups.push({ id, name: g.name.trim(), members, method: g.method, pct: g.method === 'prop' ? pct : null, novo: true });
+        log(`Você criou o grupo ${g.name.trim()}`, 'agora');
+        st.gdraft = null; st.nav = ['home', 'group:' + id]; draw(); toast('Grupo criado'); check(); return;
+      }
+      case 'remtgl': st.ui.remTmp.on = !st.ui.remTmp.on; break;
+      case 'remwhen': st.ui.remTmp.when = d.w; break;
+      case 'remsave': st.auto = { ...st.ui.remTmp }; st.ui.sheet = null; log(st.auto.on ? 'Você ligou os lembretes automáticos' : 'Você desligou os lembretes automáticos', 'agora'); draw(); toast('Lembretes salvos'); check(); return;
+      case 'toast': toast(d.m); return;
+      case 'banner': clearTimeout(bannerTimer); st.ui.banner = false; st.nav.push('pay:g2:bia'); break;
+    }
+    draw();
+    check();
+  }
+
+  /* ---------- critérios de sucesso ---------- */
+  function goal(id) {
+    const novo = (arr, n) => arr.slice(n);
+    if (id === 't1') {
+      const e = novo(st.exps, base.exps)[0]; if (!e) return null;
+      const rep = ['eu', 'lucas', 'maria', 'ana'];
+      const ok = e.g === 'g1' && Math.abs(e.val - 200) < 0.01 && e.payer === 'eu' && rep.every((p) => Math.abs((e.parts[p] || 0) - 50) < 0.02);
+      if (!ok) cur.detalhe = `Despesa criada com valor ${P.brl(e.val)}, grupo ${P.grp(st, e.g).name}, pago por ${P.NAMES[e.payer]}, dividida entre ${Object.keys(e.parts).length}`;
+      return ok ? 'total' : 'parcial';
+    }
+    if (id === 't3') {
+      const p = novo(st.pays, base.pays)[0]; if (!p) return null;
+      return p.to === 'bia' && p.g === 'g2' && Math.abs(p.val - 80) < 0.01 ? 'total' : 'parcial';
+    }
+    if (id === 't4') {
+      const g = novo(st.groups, base.groups)[0]; if (!g) return null;
+      const ok = g.members.includes('luana') && g.method === 'prop' && g.pct && +g.pct.eu === 60 && +g.pct.luana === 40;
+      if (!ok) cur.detalhe = `Grupo criado com ${g.members.length} pessoas e divisão ${g.method === 'prop' ? 'proporcional ' + JSON.stringify(g.pct) : g.method}`;
+      return ok ? 'total' : 'parcial';
+    }
+    if (id === 't5') {
+      const r = novo(st.rems, base.rems);
+      if (r.some((x) => x.to === 'lucas') || (!base.auto && st.auto.on)) return 'total';
+      if (r.length) { cur.detalhe = 'Lembrou outra pessoa: ' + r.map((x) => P.NAMES[x.to]).join(', '); return 'parcial'; }
+      return null;
+    }
+    return null;
+  }
+  function check() {
+    if (phase !== 'task' || busy) return;
+    const res = goal(cur.id);
+    if (res) { busy = true; setTimeout(() => finishTask(res), 1100); }
+  }
+
+  function askAnswer() {
+    const right = P.r2(-(P.net(st, 'g1').maria || 0));
+    const opts = [...new Set([50, 100, 150, 200, right].filter((v) => v > 0))].sort((a, b) => a - b);
+    modal(`<p><b>Quanto a Maria ainda te deve?</b></p><div class="opts" style="margin:12px 0">${opts.map((v) => `<button class="opt" data-v="${v}">${P.brl(v)}</button>`).join('')}<button class="opt" data-v="nao">Não encontrei</button></div><button class="btn2" data-close>Voltar para o app</button>`, (m) => {
+      m.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
+        cur.resposta = b.dataset.v === 'nao' ? 'Não encontrei' : P.brl(+b.dataset.v);
+        cur.respostaCerta = P.brl(right);
+        const ok = b.dataset.v !== 'nao' && Math.abs(+b.dataset.v - right) < 0.01;
+        if (!ok) cur.detalhe = `Respondeu ${cur.resposta}, o certo era ${P.brl(right)}`;
+        m.remove(); finishTask(ok ? 'total' : 'nao');
+      }));
+    });
+  }
+
+  function finishTask(res) {
+    clearTimeout(bannerTimer);
+    cur.ok = res; cur.tempo = Math.round(now() - cur.inicio);
+    phase = 'seq';
+    const scale7 = Array.from({ length: 7 }, (_, i) => `<button data-v="${i + 1}" aria-label="${i + 1}">${i + 1}</button>`).join('');
+    page(`<span class="eyebrow">Tarefa ${ti + 1} de ${TASKS.length}</span><h1>${res === 'total' ? 'Tarefa concluída' : res === 'parcial' ? 'Tarefa encerrada' : 'Tudo certo, vamos seguir'}</h1>
+      <h2>De modo geral, essa tarefa foi:</h2><div class="scale" role="radiogroup">${scale7}</div><div class="ends"><span>Muito difícil</span><span>Muito fácil</span></div>
+      <h2>Quer comentar algo? <span class="small">(opcional)</span></h2><textarea class="field" id="c" placeholder="O que te ajudou ou atrapalhou?"></textarea>
+      <button class="btn" id="go" disabled>Continuar</button>`);
+    root.querySelectorAll('.scale button').forEach((b) => (b.onclick = () => {
+      cur.seq = +b.dataset.v; root.querySelectorAll('.scale button').forEach((x) => x.classList.toggle('on', x === b));
+      document.getElementById('go').disabled = false;
+    }));
+    document.getElementById('go').onclick = () => {
+      cur.comentario = document.getElementById('c').value.trim();
+      R.tarefas.push(cur); save(); nextTask();
+    };
+  }
+
+  function susPage() {
+    phase = 'sus';
+    const done = R.sus.every((v) => v);
+    page(`<span class="eyebrow">Quase acabando</span><h1>O que você achou do app?</h1>
+      <p>Marque de 1 a 5 o quanto você concorda com cada frase. Responda pela primeira impressão.</p>
+      ${SUS.map((q, i) => `<div class="sus"><p>${i + 1}. ${esc(q)}</p><div class="scale s5" role="radiogroup" aria-label="Frase ${i + 1}">${[1, 2, 3, 4, 5].map((v) => `<button data-q="${i}" data-v="${v}" class="${R.sus[i] === v ? 'on' : ''}">${v}</button>`).join('')}</div><div class="ends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div></div>`).join('')}
+      <h2>O que você mais gostou?</h2><textarea class="field" id="g">${esc(R.gostou)}</textarea>
+      <h2>O que mais te incomodou ou confundiu?</h2><textarea class="field" id="i">${esc(R.incomodou)}</textarea>
+      <p class="err" id="e" role="alert"></p>
+      <button class="btn" id="go">Finalizar</button>`);
+    root.querySelectorAll('.sus button').forEach((b) => (b.onclick = () => {
+      R.sus[+b.dataset.q] = +b.dataset.v;
+      b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    document.getElementById('go').onclick = () => {
+      R.gostou = document.getElementById('g').value.trim(); R.incomodou = document.getElementById('i').value.trim();
+      const miss = R.sus.findIndex((v) => !v);
+      if (miss >= 0) { document.getElementById('e').textContent = `Falta responder a frase ${miss + 1}.`; root.querySelectorAll('.sus')[miss].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      R.susScore = R.sus.reduce((s, v, i) => s + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5;
+      R.fim = new Date().toISOString();
+      save(); sendPage();
+    };
+  }
+
+  /* ---------- envio ---------- */
+  function save() { try { const k = 'ut-resultados'; const all = JSON.parse(localStorage.getItem(k) || '{}'); all[R.id] = R; localStorage.setItem(k, JSON.stringify(all)); } catch (_) {} }
+  const fileName = () => `teste-${(R.nome || 'participante').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}-${R.id}.json`;
+  async function code() {
+    const s = JSON.stringify(R);
+    try {
+      if ('CompressionStream' in window) {
+        const buf = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+        let bin = ''; new Uint8Array(buf).forEach((b) => (bin += String.fromCharCode(b)));
+        return 'UT1:' + btoa(bin);
+      }
+    } catch (_) {}
+    return 'UT0:' + btoa(unescape(encodeURIComponent(s)));
+  }
+
+  function sendPage() {
+    phase = 'send';
+    const ep = P.CONFIG.endpoint;
+    page(`<span class="eyebrow">Fim do teste</span><h1>Muito obrigada!</h1>
+      <p>Seu feedback ajuda muito a melhorar o app. ${ep ? '<span id="st">Enviando suas respostas...</span>' : 'Agora é só mandar suas respostas para quem te convidou.'}</p>
+      <button class="btn" id="share">${ep ? 'Enviar também como arquivo' : 'Enviar respostas'}</button>
+      <button class="btn2" id="dl" style="margin-top:10px">Baixar arquivo</button>
+      <button class="btn2" id="cp" style="margin-top:10px">Copiar código das respostas</button>
+      <p class="small" id="msg" role="status" style="margin-top:14px"></p>
+      <p class="small">No celular, o botão Enviar respostas abre o compartilhamento. Escolha o WhatsApp e mande para quem te convidou.</p>`);
+    const msg = (t) => (document.getElementById('msg').textContent = t);
+    const blob = () => new Blob([JSON.stringify(R)], { type: 'application/json' });
+    if (ep) {
+      fetch(ep, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(R) })
+        .then(() => (document.getElementById('st').textContent = 'Respostas enviadas.'))
+        .catch(() => (document.getElementById('st').textContent = 'Não consegui enviar automaticamente. Use o botão abaixo.'));
+    }
+    document.getElementById('share').onclick = async () => {
+      const f = new File([blob()], fileName(), { type: 'application/json' });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Respostas do teste' }); msg('Pronto, obrigado!'); return; }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { const c = await code(); if (navigator.share) { await navigator.share({ text: c }); msg('Pronto, obrigado!'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      download(); msg('Baixei o arquivo. Mande ele para quem te convidou.');
+    };
+    const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob()); a.download = fileName(); document.body.appendChild(a); a.click(); a.remove(); };
+    document.getElementById('dl').onclick = () => { download(); msg('Arquivo baixado.'); };
+    document.getElementById('cp').onclick = async () => {
+      const c = await code();
+      try { await navigator.clipboard.writeText(c); msg('Código copiado. Cole numa conversa com quem te convidou.'); }
+      catch (_) { const t = document.createElement('textarea'); t.value = c; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); msg('Código copiado. Cole numa conversa com quem te convidou.'); }
+    };
+  }
+
+  welcome();
+})();
