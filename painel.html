@@ -71,6 +71,7 @@
       <button class="b" id="fbin">Entrar com Google e buscar respostas</button>
       <button class="b2" id="fbget" hidden>Atualizar respostas</button>
       <button class="b2" id="fbout" hidden>Sair</button>
+      <button class="b" id="sint" title="Baixa um arquivo .md com todos os dados e métricas, pronto para análise">Baixar síntese para análise</button>
       <button class="b2" id="clear">Limpar tudo</button>
       <span class="muted2" id="status"></span>
     </div>
@@ -88,7 +89,7 @@
   const P = window.Proto, $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TN = { t1: 'T1 Registrar e dividir despesa', t2: 'T2 Ver quem deve', t3: 'T3 Pagar via Pix', t4: 'T4 Criar grupo com divisão', t5: 'T5 Lembrete de pagamento' };
-  const SCREEN = { home: 'Início (seus grupos)', 'group:g1': 'Grupo República', 'group:g2': 'Grupo Viagem Floripa', 'group:novo': 'Grupo recém-criado', 'saldos:g1': 'Quem deve (República)', 'saldos:g2': 'Quem deve (Viagem)', 'saldos:novo': 'Quem deve (grupo novo)', pend: 'Pendências', nx1: 'Nova despesa', nx2: 'Dividir despesa', expdone: 'Despesa adicionada', 'pay:g2:bia': 'Pagar para Bia', paydone: 'Pagamento registrado', cg1: 'Novo grupo (passo 1)', cg2: 'Novo grupo (passo 2)', atividade: 'Atividade', perfil: 'Perfil', 'expense:nova': 'Detalhe da despesa nova' };
+  const SCREEN = { 'saldosV1:g1': 'Saldos (versão original)', home: 'Início (seus grupos)', 'group:g1': 'Grupo República', 'group:g2': 'Grupo Viagem Floripa', 'group:novo': 'Grupo recém-criado', 'saldos:g1': 'Quem deve (República)', 'saldos:g2': 'Quem deve (Viagem)', 'saldos:novo': 'Quem deve (grupo novo)', pend: 'Pendências', nx1: 'Nova despesa', nx2: 'Dividir despesa', expdone: 'Despesa adicionada', 'pay:g2:bia': 'Pagar para Bia', paydone: 'Pagamento registrado', cg1: 'Novo grupo (passo 1)', cg2: 'Novo grupo (passo 2)', atividade: 'Atividade', perfil: 'Perfil', 'expense:nova': 'Detalhe da despesa nova' };
   const sname = (k) => { const [r, s] = k.split('+'); const SH = { gpick: 'escolher grupo', contacts: 'adicionar pessoas', rem: 'lembretes', gmenu: 'opções do grupo', qr: 'QR Code', banner: 'notificação' }; return (SCREEN[r] || r) + (s ? ` + ${SH[s] || s}` : ''); };
   const KEY = 'ut-painel', NOTES = 'ut-painel-notas';
   let data = {}, notes = {};
@@ -115,6 +116,7 @@
     for (const l of $('#codes').value.split(/\s+/)) { try { n += add(await decode(l)); } catch (_) {} }
     $('#codes').value = ''; persist(); status(`${n} participante(s) carregado(s).`); draw();
   };
+  $('#sint').onclick = () => { if (!window.__rs || !window.__rs.length) { status('Carregue as respostas antes de baixar a síntese.'); return; } sintese(window.__rs); status('Síntese baixada.'); };
   $('#clear').onclick = () => { if (confirm('Apagar todos os resultados carregados neste navegador?')) { data = {}; notes = {}; persist(); draw(); } };
   const base = new URL('./', location.href).href;
   const linkAtual = () => { const n = $('#lnome').value.trim(); return base + (n ? '?p=' + encodeURIComponent(n) : ''); };
@@ -161,12 +163,14 @@
   function draw() {
     Object.keys(data).forEach((k) => { if (!add(data[k])) delete data[k]; });
     const rs = Object.values(data).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
-    if (!rs.length) { $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Quando alguém terminar o teste, carregue aqui o arquivo ou o código que a pessoa mandou.</p>'; return; }
+    if (!rs.length) { window.__rs = []; $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Quando alguém terminar o teste, carregue aqui o arquivo ou o código que a pessoa mandou.</p>'; return; }
     rs.forEach((r, i) => (r.cod = 'P' + (i + 1)));
     const tasks = Object.keys(TN);
     const per = tasks.map((id) => {
       const ts = rs.map((r) => r.tarefas.find((t) => t.id === id)).filter(Boolean);
-      return { id, n: ts.length, ok: avg(ts.map((t) => (t.ok === 'total' ? 1 : 0))), par: avg(ts.map((t) => (t.ok === 'parcial' ? 1 : 0))), tempo: avg(ts.map((t) => t.tempo / 1000)), erros: avg(ts.map((t) => t.erros)), fc: avg(ts.filter((t) => t.primeiro).map((t) => (t.primeiro.certo ? 1 : 0))), seq: avg(ts.map((t) => t.seq).filter(Boolean)) };
+      const cl = rs.flatMap((r) => [r.cliques.filter((c) => c.t === id)]).filter((a) => a.length);
+      return { id, hes: avg(cl.map((a) => a[0].ms / 1000)), efi: avg(ts.filter((t) => t.caminho && t.caminho.length).map((t) => Math.min(1, IDEAL[id].length / t.caminho.length))), rage: avg(cl.map(rageCount)),
+        n: ts.length, ok: avg(ts.map((t) => (t.ok === 'total' ? 1 : 0))), par: avg(ts.map((t) => (t.ok === 'parcial' ? 1 : 0))), tempo: avg(ts.map((t) => t.tempo / 1000)), erros: avg(ts.map((t) => t.erros)), fc: avg(ts.filter((t) => t.primeiro).map((t) => (t.primeiro.certo ? 1 : 0))), seq: avg(ts.map((t) => t.seq).filter(Boolean)) };
     });
     const susv = rs.map((r) => r.susScore).filter((v) => v != null), sus = avg(susv);
     const allOk = avg(rs.flatMap((r) => r.tarefas.map((t) => (t.ok === 'total' ? 1 : 0))));
@@ -186,9 +190,10 @@
       ${lista.map((r) => `<tr><td>${r.cod}</td><td><b>${esc(r.nome)}</b></td><td>${dt(r.fim || r.inicio)}</td><td>${dur(r)}</td><td>${r.tarefas.filter((t) => t.ok === 'total').length} de ${r.tarefas.length}</td><td>${esc(DIV[r.perfil.divide] || r.perfil.divide || '')}</td><td>${r.perfil.usouApp === 'sim' ? 'Sim' : r.perfil.usouApp === 'nao' ? 'Não' : ''}</td><td>${r.tela.mobile ? 'Celular' : 'Computador'}</td><td>${f1(r.susScore)}</td><td><button class="b2" style="height:34px" data-del="${r.id}" title="Remove só deste navegador">Remover</button></td></tr>`).join('')}</tbody></table></div>
       <p class="muted2">Remover tira a pessoa só deste painel, a resposta continua no Firebase.</p>`;
 
-    h += `<h2>Por tarefa</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Tarefa</th><th>Concluiu</th><th>Parcial</th><th>Tempo médio</th><th>Toques sem ação</th><th>Primeiro toque certo</th><th>Facilidade (SEQ 1 a 7)</th></tr></thead><tbody>
-      ${per.map((p) => `<tr><td>${TN[p.id]}</td><td>${f1(p.ok * 100, '%')}</td><td>${f1(p.par * 100, '%')}</td><td>${f1(p.tempo, 's')}</td><td>${f1(p.erros)}</td><td>${f1(p.fc * 100, '%')}</td><td>${f1(p.seq)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="muted2">Primeiro toque certo é o teste de primeiro clique: mostra se a pessoa começou pelo caminho esperado. SEQ abaixo de 5,5 indica tarefa difícil.</p>`;
+    h += `<h2>Por tarefa</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Tarefa</th><th>Concluiu</th><th>Parcial</th><th>Tempo médio</th><th>Toques sem ação</th><th>Primeiro toque certo</th><th>Tempo até o 1º toque</th><th>Eficiência do caminho</th><th>Toques repetidos</th><th>Facilidade (SEQ 1 a 7)</th></tr></thead><tbody>
+      ${per.map((p) => `<tr><td>${TN[p.id]}</td><td>${f1(p.ok * 100, '%')}</td><td>${f1(p.par * 100, '%')}</td><td>${f1(p.tempo, 's')}</td><td>${f1(p.erros)}</td><td>${f1(p.fc * 100, '%')}</td><td>${f1(p.hes, 's')}</td><td>${f1(p.efi * 100, '%')}</td><td>${f1(p.rage)}</td><td>${f1(p.seq)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted2"><b>Primeiro toque certo</b> é o teste de primeiro clique: mostra se a pessoa começou pelo caminho esperado. <b>Tempo até o 1º toque</b> mede a hesitação: acima de 5s indica que a pessoa não sabia por onde começar. <b>Eficiência do caminho</b> compara o caminho mínimo com o que a pessoa percorreu, e 100% significa que ela não se perdeu. <b>Toques repetidos</b> conta 3 ou mais toques seguidos no mesmo lugar em menos de 1,5s, sinal de frustração. <b>SEQ</b> abaixo de 5,5 indica tarefa difícil.</p>`;
+    h += extras(rs);
 
     h += `<h2>Documentação dos resultados</h2><p class="muted2" style="margin-top:-4px">No modelo do módulo. Descrição e severidade vêm sugeridas e você pode editar. Severidade de 1 (cosmético) a 5 (impede a tarefa).</p>
       <div class="row" style="margin-bottom:10px"><button class="b" id="csv">Baixar planilha (CSV)</button></div>
@@ -222,7 +227,190 @@
     $('#out').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { delete data[b.dataset.del]; persist(); draw(); }));
     $('#csv').onclick = () => csv(rs);
     ['#hs', '#ht', '#hp', '#hm'].forEach((s) => ($(s).onchange = () => heat(rs)));
+    $('#cp').onchange = () => caminhos(rs); caminhos(rs);
+    window.__rs = rs;
     heat(rs);
+  }
+
+  // caminho mínimo de cada tarefa, em telas
+  const IDEAL = {
+    t1: ['home', 'group:g1', 'nx1', 'nx2', 'expdone'],
+    t2: ['home', 'pend'],
+    t3: ['home', 'pay:g2:bia', 'paydone'],
+    t4: ['home', 'cg1', 'cg1+contacts', 'cg1', 'cg2', 'group:novo'],
+    t5: ['home', 'pend'],
+  };
+  function rageCount(cl) {
+    let n = 0;
+    for (let i = 2; i < cl.length; i++) {
+      const tri = [cl[i - 2], cl[i - 1], cl[i]], c = cl[i];
+      const perto = (a) => a.s === c.s && a.b === c.b && Math.hypot(a.x - c.x, a.y - c.y) < 40;
+      if (c.ms - tri[0].ms < 1500 && tri.every(perto)) { n++; i += 2; }
+    }
+    return n;
+  }
+  const COMPQ = { lembrar: 'O que acontece ao tocar em "Lembrar"?', tedevem: 'O que quer dizer "Te devem R$ 150,00"?', proporcional: 'O que é "Proporcional à renda"?' };
+  const CONFQ = ['Confio que os valores calculados estão certos', 'Ficou claro quem deve o quê e para quem', 'Usaria sem medo de criar conflito'];
+  const POS = ['Simples', 'Confiável', 'Claro', 'Útil', 'Moderno', 'Prático', 'Transparente', 'Amigável'];
+  const bar = (v, max = 1) => `<span style="display:inline-block;vertical-align:middle;width:120px;height:8px;border-radius:4px;background:#eee;margin-right:8px"><span style="display:block;height:8px;border-radius:4px;background:#1a1a1a;width:${Math.round(Math.max(0, Math.min(1, v / max)) * 100)}%"></span></span>`;
+
+  function extras(rs) {
+    let h = '';
+    // compreensão
+    const comp = rs.flatMap((r) => r.compreensao || []);
+    if (comp.length) {
+      h += `<h2>Teste de compreensão</h2><p class="muted2" style="margin-top:-4px">Feito antes de a pessoa usar o app. Mostra se os rótulos se explicam sozinhos.</p><div class="tbl box" style="padding:0"><table><thead><tr><th>Pergunta</th><th>Entenderam</th><th>Respostas erradas mais comuns</th></tr></thead><tbody>
+        ${Object.keys(COMPQ).map((id) => { const a = comp.filter((c) => c.id === id); if (!a.length) return ''; const ok = a.filter((c) => c.certo).length / a.length; const err = {}; a.filter((c) => !c.certo).forEach((c) => (err[c.resposta] = (err[c.resposta] || 0) + 1));
+          return `<tr><td>${COMPQ[id]}</td><td>${bar(ok)}${f1(ok * 100, '%')}</td><td>${Object.entries(err).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${esc(k)} (${v})`).join('<br>') || '-'}</td></tr>`; }).join('')}</tbody></table></div>`;
+    }
+    // preferência A/B
+    const pf = rs.filter((r) => r.preferencia && r.preferencia.escolha);
+    if (pf.length) {
+      const cnt = (k) => pf.filter((r) => r.preferencia.escolha === k).length;
+      h += `<h2>Teste de preferência (A/B)</h2><p class="muted2" style="margin-top:-4px">Tela de saldos original comparada com a corrigida. A ordem das versões é sorteada para cada pessoa.</p><div class="grid">
+        <div class="box kpi"><span>Preferiram a corrigida</span><b>${f1(cnt('nova') / pf.length * 100, '%')}</b></div>
+        <div class="box kpi"><span>Preferiram a original</span><b>${f1(cnt('original') / pf.length * 100, '%')}</b></div>
+        <div class="box kpi"><span>Tanto faz</span><b>${f1(cnt('igual') / pf.length * 100, '%')}</b></div></div>
+        <div class="box" style="margin-top:12px"><b>Motivos</b>${pf.filter((r) => r.preferencia.motivo).map((r) => `<div class="quote">${esc(r.preferencia.motivo)}<span>${r.cod}, escolheu ${r.preferencia.escolha === 'nova' ? 'a corrigida' : r.preferencia.escolha === 'original' ? 'a original' : 'tanto faz'}</span></div>`).join('') || '<p class="muted2">Ninguém explicou ainda.</p>'}</div>`;
+    }
+    // confiança
+    const cf = rs.filter((r) => r.confianca && r.confianca.every((v) => v));
+    if (cf.length) {
+      h += `<h2>Confiança e transparência</h2><p class="muted2" style="margin-top:-4px">Média de 1 a 5. São os objetivos centrais da sua pesquisa: confiança, clareza e evitar conflito.</p><div class="box">
+        ${CONFQ.map((q, i) => { const m = avg(cf.map((r) => r.confianca[i])); return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><span style="flex:1">${q}</span>${bar(m - 1, 4)}<b>${f1(m)}</b></div>`; }).join('')}</div>`;
+    }
+    // palavras
+    const pw = rs.flatMap((r) => r.palavras || []);
+    if (pw.length) {
+      const c = {}; pw.forEach((w) => (c[w] = (c[w] || 0) + 1));
+      const max = Math.max(...Object.values(c)), pos = pw.filter((w) => POS.includes(w)).length / pw.length;
+      h += `<h2>Palavras que descrevem o app</h2><p class="muted2" style="margin-top:-4px">Cartões de reação (desirability). ${f1(pos * 100, '%')} das palavras escolhidas são positivas.</p><div class="box" style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline">
+        ${Object.entries(c).sort((a, b) => b[1] - a[1]).map(([w, n]) => `<span style="font-size:${14 + Math.round((n / max) * 18)}px;font-weight:${POS.includes(w) ? 700 : 500};color:${POS.includes(w) ? '#1a1a1a' : '#b3261e'}">${w} <span class="muted2">${n}</span></span>`).join('')}</div>`;
+    }
+    // NPS
+    const nps = rs.map((r) => r.nps).filter((v) => v != null);
+    if (nps.length) {
+      const pro = nps.filter((v) => v >= 9).length / nps.length, det = nps.filter((v) => v <= 6).length / nps.length;
+      h += `<h2>Recomendação (NPS)</h2><div class="grid"><div class="box kpi"><span>NPS</span><b>${Math.round((pro - det) * 100)}</b><span>de -100 a 100</span></div>
+        <div class="box kpi"><span>Promotores (9 e 10)</span><b>${f1(pro * 100, '%')}</b></div><div class="box kpi"><span>Neutros (7 e 8)</span><b>${f1((1 - pro - det) * 100, '%')}</b></div><div class="box kpi"><span>Detratores (0 a 6)</span><b>${f1(det * 100, '%')}</b></div></div>
+        <p class="muted2">Com poucas pessoas o NPS serve só como indício.</p>`;
+    }
+    // caminhos
+    h += `<h2>Caminho de cada pessoa</h2><p class="muted2" style="margin-top:-4px">Sequência de telas em cada tarefa, comparada com o caminho mínimo. Mostra onde a pessoa se perdeu ou desistiu.</p>
+      <div class="ctrl box" style="max-width:340px;margin-bottom:12px"><label for="cp">Participante</label><select id="cp">${rs.map((r) => `<option value="${r.id}">${r.cod} ${esc(r.nome)}</option>`).join('')}</select></div><div id="cpo"></div>`;
+    // notas do observador
+    h += `<h2>Notas do observador</h2><p class="muted2" style="margin-top:-4px">Para testes moderados: anote falas, expressões e dúvidas de cada pessoa. Fica salvo neste navegador.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+      ${rs.map((r) => `<div class="box"><b>${r.cod} ${esc(r.nome)}</b><textarea style="margin-top:8px;font-family:inherit;font-size:14px;min-height:90px" data-k="obs-${r.id}" data-f="d" placeholder="Ex.: hesitou na tela de dividir, disse que não entendeu Proporcional">${esc((notes['obs-' + r.id] || {}).d || '')}</textarea></div>`).join('')}</div>`;
+    return h;
+  }
+
+  function caminhos(rs) {
+    const r = rs.find((x) => x.id === $('#cp').value);
+    if (!r) return;
+    $('#cpo').innerHTML = `<div class="tbl box" style="padding:0"><table><thead><tr><th>Tarefa</th><th>Resultado</th><th>Tempo</th><th>Caminho percorrido</th><th>Caminho mínimo</th></tr></thead><tbody>
+      ${r.tarefas.map((t) => { const cam = t.caminho || []; const ideal = IDEAL[t.id] || []; const cls = t.ok === 'total' ? 'p-ok' : t.ok === 'parcial' ? 'p-par' : 'p-no';
+        return `<tr><td>${TN[t.id]}</td><td><span class="pill ${cls}">${t.ok === 'total' ? 'Concluiu' : t.ok === 'parcial' ? 'Parcial' : 'Não concluiu'}</span></td><td>${Math.round(t.tempo / 1000)}s</td>
+          <td>${cam.map((k, i) => `<span style="${ideal.includes(k) ? '' : 'color:#b3261e;font-weight:600'}">${esc(sname(k))}</span>`).join(' → ')}${t.ok !== 'total' && cam.length ? `<div class="muted2">Parou em: ${esc(sname(cam[cam.length - 1]))}</div>` : ''}</td>
+          <td class="muted2">${ideal.map((k) => esc(sname(k))).join(' → ')}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="muted2">Telas em vermelho ficam fora do caminho mínimo.</p>`;
+  }
+
+  /* ---------- síntese em Markdown para análise ---------- */
+  const TAREFAS_TXT = {
+    t1: 'Registrar a conta de luz de R$ 200 da república e dividir igualmente entre 4. Sucesso: despesa de R$ 200 no grupo República, paga por você, R$ 50 para cada um.',
+    t2: 'Descobrir quanto a Maria ainda te deve na república. Sucesso: responder o valor certo.',
+    t3: 'A partir de uma notificação de lembrete, pagar a Bia via Pix e registrar o pagamento. Sucesso: pagamento de R$ 80 para a Bia registrado.',
+    t4: 'Criar um grupo com a Luana com divisão proporcional de 60% e 40%. Sucesso: grupo com Luana, proporcional, 60 e 40.',
+    t5: 'Fazer o app lembrar o Lucas, que não pagou. Sucesso: lembrar o Lucas ou ligar os lembretes automáticos.',
+  };
+  function zona(c) {
+    const y = c.b ? 844 - c.y : c.y;
+    const v = y < 120 ? 'topo' : y < 420 ? 'meio alto' : y < 700 ? 'meio baixo' : 'rodapé';
+    const h = c.x < 130 ? 'esquerda' : c.x < 260 ? 'centro' : 'direita';
+    return v + ' ' + h;
+  }
+  function sintese(rs) {
+    const L = [], md = (t) => String(t ?? '').replace(/\|/g, '/').replace(/\n+/g, ' ').trim();
+    const pc = (v) => (v == null ? '-' : Math.round(v * 100) + '%');
+    const tab = (head, rows) => { L.push('| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|'); rows.forEach((r) => L.push('| ' + r.map(md).join(' | ') + ' |')); L.push(''); };
+    const datas = rs.map((r) => r.fim || r.inicio).filter(Boolean).sort();
+    L.push('# Síntese do teste de usabilidade', '');
+    L.push(`Gerado em ${new Date().toLocaleString('pt-BR')}. ${rs.length} participante(s), de ${new Date(datas[0]).toLocaleDateString('pt-BR')} a ${new Date(datas[datas.length - 1]).toLocaleDateString('pt-BR')}.`, '');
+    L.push('## Contexto', '', 'App para dividir despesas entre casais, amigos e repúblicas, com Pix e lembretes. Personas: Sofia (casal 50/50), Pedro (república, não quer cobrar) e Camila e Luana (casal, divisão proporcional à renda).', '');
+    L.push('Objetivo do teste: descobrir se as pessoas conseguem registrar, acompanhar e acertar despesas compartilhadas sem ajuda e sem precisar cobrar ninguém diretamente.', '');
+    L.push('Fluxo do participante: perfil, teste de 5 segundos, 3 perguntas de compreensão de rótulos, 5 tarefas no protótipo (com SEQ após cada uma), teste de preferência A/B da tela de saldos (original x corrigida), SUS, 3 afirmações de confiança, cartões de reação (até 5 palavras), NPS e 2 perguntas abertas.', '');
+    tab(['Tarefa', 'Descrição e critério de sucesso', 'Caminho mínimo'], Object.keys(TN).map((id) => [TN[id], TAREFAS_TXT[id], IDEAL[id].map(sname).join(' > ')]));
+
+    L.push('## Participantes', '');
+    tab(['Código', 'Nome', 'Enviado em', 'Duração (min)', 'Divide com', 'Já usou app', 'Aparelho', 'SUS', 'NPS'], rs.map((r) => [r.cod, r.nome, new Date(r.fim || r.inicio).toLocaleString('pt-BR'), r.fim ? Math.round((new Date(r.fim) - new Date(r.inicio)) / 60000) : '-', r.perfil.divide || '-', r.perfil.usouApp || '-', r.tela.mobile ? 'celular' : 'computador', r.susScore ?? '-', r.nps ?? '-']));
+
+    L.push('## Métricas por tarefa', '');
+    tab(['Tarefa', 'Concluiu', 'Parcial', 'Não concluiu', 'Tempo médio (s)', 'Toques sem ação (média)', '1º toque certo', 'Tempo até 1º toque (s)', 'Eficiência do caminho', 'Toques repetidos (média)', 'SEQ médio (1 a 7)'],
+      Object.keys(TN).map((id) => {
+        const ts = rs.map((r) => r.tarefas.find((t) => t.id === id)).filter(Boolean);
+        const cl = rs.map((r) => r.cliques.filter((c) => c.t === id)).filter((a) => a.length);
+        return [TN[id], pc(avg(ts.map((t) => +(t.ok === 'total')))), pc(avg(ts.map((t) => +(t.ok === 'parcial')))), pc(avg(ts.map((t) => +(t.ok === 'nao')))), f1(avg(ts.map((t) => t.tempo / 1000))), f1(avg(ts.map((t) => t.erros))),
+          pc(avg(ts.filter((t) => t.primeiro).map((t) => +t.primeiro.certo))), f1(avg(cl.map((a) => a[0].ms / 1000))), pc(avg(ts.filter((t) => t.caminho && t.caminho.length).map((t) => Math.min(1, IDEAL[id].length / t.caminho.length)))), f1(avg(cl.map(rageCount))), f1(avg(ts.map((t) => t.seq).filter(Boolean)))];
+      }));
+
+    const comp = rs.flatMap((r) => r.compreensao || []);
+    if (comp.length) {
+      L.push('## Teste de compreensão (antes de usar o app)', '');
+      tab(['Pergunta', 'Entenderam', 'Respostas dadas'], Object.keys(COMPQ).map((id) => { const a = comp.filter((c) => c.id === id); const cnt = {}; a.forEach((c) => (cnt[c.resposta] = (cnt[c.resposta] || 0) + 1)); return [COMPQ[id], pc(avg(a.map((c) => +c.certo))), Object.entries(cnt).map(([k, v]) => `${k} (${v})`).join('; ')]; }));
+    }
+    const pf = rs.filter((r) => r.preferencia && r.preferencia.escolha);
+    if (pf.length) {
+      L.push('## Teste de preferência A/B (tela de saldos)', '', 'Original: "Cobrar via Pix" em botões pequenos, "Sugestão de quitação", "Marcar tudo como pago". Corrigida: "Quem te deve" com botão "Lembrar", aviso de que o app lembra por você e lembretes automáticos. Ordem sorteada.', '');
+      tab(['Participante', 'Escolha', 'Ordem mostrada', 'Motivo'], pf.map((r) => [r.cod, r.preferencia.escolha === 'nova' ? 'corrigida' : r.preferencia.escolha === 'original' ? 'original' : 'tanto faz', r.preferencia.ordem, r.preferencia.motivo || '-']));
+    }
+    const sus = rs.filter((r) => r.susScore != null);
+    if (sus.length) {
+      L.push('## SUS', '', `Média: ${f1(avg(sus.map((r) => r.susScore)))} (68 é a média de mercado; acima de 80,3 é excelente).`, '');
+      tab(['Participante', 'Respostas 1 a 10 (1 discordo, 5 concordo)', 'Nota'], sus.map((r) => [r.cod, (r.sus || []).join(', '), r.susScore]));
+    }
+    const cf = rs.filter((r) => r.confianca && r.confianca.every((v) => v));
+    if (cf.length) {
+      L.push('## Confiança e transparência (1 a 5)', '');
+      tab(['Afirmação', 'Média', 'Respostas'], CONFQ.map((q, i) => [q, f1(avg(cf.map((r) => r.confianca[i]))), cf.map((r) => `${r.cod}: ${r.confianca[i]}`).join(', ')]));
+    }
+    const pw = rs.flatMap((r) => r.palavras || []);
+    if (pw.length) {
+      const c = {}; pw.forEach((w) => (c[w] = (c[w] || 0) + 1));
+      L.push('## Cartões de reação', '', `${pc(pw.filter((w) => POS.includes(w)).length / pw.length)} das palavras escolhidas são positivas. Positivas possíveis: ${POS.join(', ')}.`, '');
+      tab(['Palavra', 'Vezes', 'Tipo'], Object.entries(c).sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, POS.includes(w) ? 'positiva' : 'negativa']));
+    }
+    const nps = rs.map((r) => r.nps).filter((v) => v != null);
+    if (nps.length) { const pro = nps.filter((v) => v >= 9).length / nps.length, det = nps.filter((v) => v <= 6).length / nps.length; L.push('## NPS', '', `NPS ${Math.round((pro - det) * 100)}. Promotores ${pc(pro)}, neutros ${pc(1 - pro - det)}, detratores ${pc(det)}. Notas: ${nps.join(', ')}.`, ''); }
+
+    L.push('## Mapa de calor resumido', '', 'Toques agrupados por tela. Zonas: topo, meio alto, meio baixo e rodapé, combinados com esquerda, centro e direita, numa tela de 390 x 844.', '');
+    const porTela = {}; rs.forEach((r) => r.cliques.forEach((c) => (porTela[c.s] = porTela[c.s] || []).push(c)));
+    Object.entries(porTela).sort((a, b) => b[1].length - a[1].length).forEach(([k, cs]) => {
+      const alvo = {}, vaz = {};
+      cs.forEach((c) => { if (c.h) alvo[c.l || '?'] = (alvo[c.l || '?'] || 0) + 1; else vaz[zona(c)] = (vaz[zona(c)] || 0) + 1; });
+      L.push(`### ${sname(k)}`, '', `${cs.length} toques, ${cs.filter((c) => !c.h).length} sem ação.`, '');
+      L.push('Elementos mais tocados: ' + (Object.entries(alvo).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([l, n]) => `"${md(l)}" (${n})`).join(', ') || 'nenhum') + '.', '');
+      if (Object.keys(vaz).length) L.push('Toques sem ação por zona: ' + Object.entries(vaz).sort((a, b) => b[1] - a[1]).map(([z, n]) => `${z} (${n})`).join(', ') + '.', '');
+    });
+
+    L.push('## Detalhe por participante', '');
+    rs.forEach((r) => {
+      L.push(`### ${r.cod} ${md(r.nome)}`, '');
+      L.push(`Divide com: ${r.perfil.divide || '-'}. Já usou app: ${r.perfil.usouApp || '-'}. SUS ${r.susScore ?? '-'}. NPS ${r.nps ?? '-'}. Palavras: ${(r.palavras || []).join(', ') || '-'}.`, '');
+      L.push(`Teste de 5 segundos: "${md(r.cinco) || 'sem resposta'}"`, '');
+      tab(['Tarefa', 'Resultado', 'Tempo (s)', 'Toques', 'Sem ação', '1º toque', 'SEQ', 'Caminho', 'Observações'], r.tarefas.map((t) => {
+        const n = notes[r.id + t.id] || {};
+        return [TN[t.id], t.ok, Math.round(t.tempo / 1000), t.cliques, t.erros, t.primeiro ? `${t.primeiro.l} em ${sname(t.primeiro.s)} (${t.primeiro.certo ? 'certo' : 'fora do caminho'})` : '-', t.seq ?? '-', (t.caminho || []).map(sname).join(' > '),
+          [n.d ?? errDesc(t), n.s ?? sev(t) ? `Severidade ${n.s ?? sev(t)}` : '', t.resposta ? `Resposta: ${t.resposta}` : '', t.comentario ? `Comentário: "${t.comentario}"` : ''].filter(Boolean).join('. ')];
+      }));
+      if (r.gostou) L.push(`Mais gostou: "${md(r.gostou)}"`, '');
+      if (r.incomodou) L.push(`Mais incomodou: "${md(r.incomodou)}"`, '');
+      const obs = (notes['obs-' + r.id] || {}).d; if (obs) L.push(`Notas do observador: ${md(obs)}`, '');
+    });
+    L.push('## Pedido de análise', '', 'Com base nestes dados, identifique os principais problemas de usabilidade com severidade, compare com as personas e os needs statements, aponte o que funcionou e sugira as melhorias para a próxima iteração do protótipo. Considere que a amostra é pequena.', '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + L.join('\n')], { type: 'text/markdown;charset=utf-8' }));
+    a.download = `sintese-teste-usabilidade-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
   }
 
   function heat(rs) {

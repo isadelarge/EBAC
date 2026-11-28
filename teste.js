@@ -36,11 +36,29 @@
     'Eu me senti confiante usando o app.',
     'Eu precisei aprender várias coisas antes de conseguir usar este app.',
   ];
+  // Teste de compreensão: os rótulos do app são entendidos antes do uso?
+  const COMP = [
+    { id: 'lembrar', q: 'No app, aparece um botão "Lembrar" ao lado do nome de quem te deve. O que você acha que acontece ao tocar nele?',
+      ok: 'O app manda um aviso para a pessoa por mim', no: ['Abre o WhatsApp para eu escrever a cobrança', 'Cria um lembrete só para mim'] },
+    { id: 'tedevem', q: 'No grupo da república aparece "Te devem R$ 150,00". O que isso quer dizer?',
+      ok: 'Os outros do grupo me devem R$ 150 no total', no: ['Eu devo R$ 150 para o grupo', 'Cada pessoa me deve R$ 150'] },
+    { id: 'proporcional', q: 'Ao criar um grupo, dá para escolher a divisão "Proporcional à renda". O que você espera que aconteça?',
+      ok: 'Cada um paga uma porcentagem combinada, de acordo com o que ganha', no: ['Cada um paga só o que consumiu', 'Todo mundo paga a mesma parte'] },
+  ];
+  // Confiança e transparência: os objetivos centrais da pesquisa
+  const CONF = [
+    'Eu confio que os valores calculados pelo app estão certos.',
+    'Ficou claro quem deve o quê e para quem.',
+    'Eu usaria este app sem medo de criar conflito com quem divido as contas.',
+  ];
+  // Cartões de reação (desirability): metade positivas, metade negativas
+  const WORDS = ['Simples', 'Confuso', 'Confiável', 'Lento', 'Claro', 'Complicado', 'Útil', 'Chato', 'Moderno', 'Inseguro', 'Prático', 'Cansativo', 'Transparente', 'Frustrante', 'Amigável', 'Burocrático'];
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const qs = new URLSearchParams(location.search);
   const R = {
     v: 1, id: Math.random().toString(36).slice(2, 10), nome: qs.get('p') || '', perfil: {}, inicio: new Date().toISOString(),
-    tela: { w: innerWidth, h: innerHeight, mobile: innerWidth < 600 }, cinco: '', tarefas: [], cliques: [], sus: Array(10).fill(null), susScore: null, gostou: '', incomodou: '',
+    tela: { w: innerWidth, h: innerHeight, mobile: innerWidth < 600 }, cinco: '', compreensao: [], tarefas: [], cliques: [], preferencia: null, sus: Array(10).fill(null), susScore: null, confianca: [null, null, null], palavras: [], nps: null, gostou: '', incomodou: '',
   };
   let st = null, ti = -1, cur = null, base = null, phase = 'welcome', scale = 1, appH = 844, lastKey = '', busy = false, bannerTimer = 0;
   let appEl = null;
@@ -53,7 +71,7 @@
     const opt = (k, v, l) => `<button class="opt ${R.perfil[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`;
     page(`<span class="eyebrow">Teste de usabilidade</span>
       <h1>Obrigada por ajudar a testar este app</h1>
-      <p>É um app para dividir despesas entre casais, amigos e repúblicas. O teste leva uns 10 minutos e tem 5 tarefas curtas.</p>
+      <p>É um app para dividir despesas entre casais, amigos e repúblicas. O teste leva uns 12 minutos: algumas perguntas rápidas e 5 tarefas curtas no app.</p>
       <p>Quem está sendo testado é o app, não você. Se alguma coisa for difícil, é exatamente isso que queremos descobrir. Nenhum dinheiro de verdade é movimentado e algumas telas podem não funcionar por completo.</p>
       <h2>Seu nome ou apelido</h2><input class="field" id="w-nome" autocomplete="off" value="${esc(R.nome)}" placeholder="Ex.: Ana">
       <h2>Com quem você divide despesas hoje?</h2><div class="opts">${opt('divide', 'parceiro', 'Parceiro(a)')}${opt('divide', 'amigos', 'Amigos ou república')}${opt('divide', 'familia', 'Família')}${opt('divide', 'ninguem', 'Não divido')}</div>
@@ -88,12 +106,12 @@
       <p>Para que você acha que esse app serve? O que chamou sua atenção na tela?</p>
       <textarea class="field" id="t" placeholder="Escreva com suas palavras"></textarea>
       <button class="btn" id="go">Continuar</button>`);
-    document.getElementById('go').onclick = () => { R.cinco = document.getElementById('t').value.trim(); st = P.seed(); nextTask(); };
+    document.getElementById('go').onclick = () => { R.cinco = document.getElementById('t').value.trim(); compreensao(0); };
   }
 
   function nextTask() {
     ti++;
-    if (ti >= TASKS.length) return susPage();
+    if (ti >= TASKS.length) return preferencia();
     const t = TASKS[ti];
     phase = 'intro';
     page(`<span class="eyebrow">Tarefa ${ti + 1} de ${TASKS.length}</span><h1>${ti === 0 ? 'Vamos começar' : 'Próxima tarefa'}</h1>
@@ -379,19 +397,101 @@
     page(`<span class="eyebrow">Quase acabando</span><h1>O que você achou do app?</h1>
       <p>Marque de 1 a 5 o quanto você concorda com cada frase. Responda pela primeira impressão.</p>
       ${SUS.map((q, i) => `<div class="sus"><p>${i + 1}. ${esc(q)}</p><div class="scale s5" role="radiogroup" aria-label="Frase ${i + 1}">${[1, 2, 3, 4, 5].map((v) => `<button data-q="${i}" data-v="${v}" class="${R.sus[i] === v ? 'on' : ''}">${v}</button>`).join('')}</div><div class="ends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div></div>`).join('')}
-      <h2>O que você mais gostou?</h2><textarea class="field" id="g">${esc(R.gostou)}</textarea>
-      <h2>O que mais te incomodou ou confundiu?</h2><textarea class="field" id="i">${esc(R.incomodou)}</textarea>
       <p class="err" id="e" role="alert"></p>
-      <button class="btn" id="go">Finalizar</button>`);
+      <button class="btn" id="go">Continuar</button>`);
     root.querySelectorAll('.sus button').forEach((b) => (b.onclick = () => {
       R.sus[+b.dataset.q] = +b.dataset.v;
       b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     }));
     document.getElementById('go').onclick = () => {
-      R.gostou = document.getElementById('g').value.trim(); R.incomodou = document.getElementById('i').value.trim();
       const miss = R.sus.findIndex((v) => !v);
       if (miss >= 0) { document.getElementById('e').textContent = `Falta responder a frase ${miss + 1}.`; root.querySelectorAll('.sus')[miss].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       R.susScore = R.sus.reduce((s, v, i) => s + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5;
+      save(); percepcao();
+    };
+  }
+
+  /* ---------- teste de compreensão ---------- */
+  function compreensao(i) {
+    if (i >= COMP.length) { st = P.seed(); return nextTask(); }
+    const c = COMP[i], opts = [...shuffle([c.ok, ...c.no]), 'Não sei'], t0 = now();
+    phase = 'comp';
+    page(`<span class="eyebrow">Compreensão ${i + 1} de ${COMP.length}</span><h1>O que você entende?</h1>
+      <p>${esc(c.q)}</p><p class="small">Não existe resposta errada. Responda com o que você imagina.</p>
+      <div style="display:grid;gap:8px;margin-top:14px">${opts.map((o) => `<button class="opt" style="text-align:left;border-radius:12px" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`);
+    root.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
+      R.compreensao.push({ id: c.id, resposta: b.dataset.v, certo: b.dataset.v === c.ok, ms: Math.round(now() - t0) });
+      save(); compreensao(i + 1);
+    }));
+  }
+
+  /* ---------- teste de preferência A/B ---------- */
+  function preview(nav, w) {
+    const s2 = P.seed(); s2.nav = [nav];
+    const k = w / 390;
+    return `<div style="width:${w}px;height:${Math.round(720 * k)}px;overflow:hidden;border-radius:16px;box-shadow:0 0 0 1px #d6d6d6,0 8px 24px rgba(0,0,0,.08);margin:12px auto 0;position:relative">
+      <div class="app" style="width:390px;height:720px;transform:scale(${k});transform-origin:0 0;pointer-events:none">${P.render(s2)}</div></div>`;
+  }
+  function preferencia() {
+    phase = 'pref';
+    const novaPrimeiro = Math.random() < 0.5;
+    const v = { A: novaPrimeiro ? 'nova' : 'original', B: novaPrimeiro ? 'original' : 'nova' };
+    const nav = { nova: 'saldos:g1', original: 'saldosV1:g1' };
+    const pref = { ordem: novaPrimeiro ? 'nova como A' : 'original como A', escolha: null, motivo: '', viu: { A: true, B: false } };
+    let aba = 'A', scroll = 0;
+    const w = Math.min(340, innerWidth - 60);
+    const keep = () => { pref.motivo = document.getElementById('m').value; scroll = root.firstChild.scrollTop; };
+    const draw2 = () => {
+      page(`<span class="eyebrow">Comparação</span><h1>Qual versão é mais clara?</h1>
+        <p>Imagine que você quer saber quem ainda te deve na república. Veja as duas versões da mesma tela.</p>
+        <div class="seg" style="margin-top:6px" role="tablist">${['A', 'B'].map((x) => `<button role="tab" aria-selected="${aba === x}" class="${aba === x ? 'on' : ''}" data-tab="${x}">Versão ${x}</button>`).join('')}</div>
+        ${preview(nav[v[aba]], w)}
+        <h2>Qual delas deixa mais claro quem deve o quê?</h2>
+        <div class="opts">${['A', 'B'].map((x) => `<button class="opt ${pref.escolha === v[x] ? 'on' : ''}" data-c="${v[x]}">Versão ${x}</button>`).join('')}<button class="opt ${pref.escolha === 'igual' ? 'on' : ''}" data-c="igual">Tanto faz</button></div>
+        <h2>Por quê?</h2><textarea class="field" id="m" placeholder="O que fez você escolher essa?">${esc(pref.motivo)}</textarea>
+        <p class="err" id="e" role="alert"></p><button class="btn" id="go">Continuar</button>`);
+      root.firstChild.scrollTop = scroll;
+      root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { keep(); aba = b.dataset.tab; pref.viu[aba] = true; draw2(); }));
+      root.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { keep(); pref.escolha = b.dataset.c; draw2(); }));
+      document.getElementById('go').onclick = () => {
+        pref.motivo = document.getElementById('m').value.trim();
+        if (!pref.viu.B) { document.getElementById('e').textContent = 'Toque em Versão B para ver a outra opção antes de escolher.'; return; }
+        if (!pref.escolha) { document.getElementById('e').textContent = 'Escolha uma das versões.'; return; }
+        R.preferencia = pref; save(); susPage();
+      };
+    };
+    draw2();
+  }
+
+  /* ---------- confiança, reação e recomendação ---------- */
+  function percepcao() {
+    phase = 'perc';
+    const words = shuffle(WORDS);
+    const lik = (i) => `<div class="sus"><p>${esc(CONF[i])}</p><div class="scale s5">${[1, 2, 3, 4, 5].map((v) => `<button data-cf="${i}" data-v="${v}" class="${R.confianca[i] === v ? 'on' : ''}">${v}</button>`).join('')}</div><div class="ends"><span>Discordo totalmente</span><span>Concordo totalmente</span></div></div>`;
+    page(`<span class="eyebrow">Última parte</span><h1>Confiança no app</h1>
+      ${CONF.map((_, i) => lik(i)).join('')}
+      <h2>Escolha até 5 palavras que descrevem o app</h2>
+      <div class="opts">${words.map((w) => `<button class="opt ${R.palavras.includes(w) ? 'on' : ''}" data-w="${w}">${w}</button>`).join('')}</div>
+      <h2>De 0 a 10, quanto você recomendaria este app para alguém que divide contas?</h2>
+      <div class="scale" style="grid-template-columns:repeat(11,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button data-n="${i}" style="height:44px;font-size:14px;padding:0" class="${R.nps === i ? 'on' : ''}">${i}</button>`).join('')}</div>
+      <div class="ends"><span>Nada provável</span><span>Muito provável</span></div>
+      <h2>O que você mais gostou?</h2><textarea class="field" id="g">${esc(R.gostou)}</textarea>
+      <h2>O que mais te incomodou ou confundiu?</h2><textarea class="field" id="i">${esc(R.incomodou)}</textarea>
+      <p class="err" id="e" role="alert"></p>
+      <button class="btn" id="go">Finalizar</button>`);
+    root.querySelectorAll('[data-cf]').forEach((b) => (b.onclick = () => { R.confianca[+b.dataset.cf] = +b.dataset.v; b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    root.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => {
+      const w = b.dataset.w, i = R.palavras.indexOf(w);
+      if (i >= 0) R.palavras.splice(i, 1); else if (R.palavras.length < 5) R.palavras.push(w);
+      root.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('on', R.palavras.includes(x.dataset.w)));
+    }));
+    root.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { R.nps = +b.dataset.n; root.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    document.getElementById('go').onclick = () => {
+      R.gostou = document.getElementById('g').value.trim(); R.incomodou = document.getElementById('i').value.trim();
+      const e = document.getElementById('e');
+      if (R.confianca.some((v) => !v)) { e.textContent = 'Falta responder alguma frase de confiança.'; return; }
+      if (!R.palavras.length) { e.textContent = 'Escolha pelo menos uma palavra.'; return; }
+      if (R.nps == null) { e.textContent = 'Escolha uma nota de 0 a 10.'; return; }
       R.fim = new Date().toISOString();
       save(); sendPage();
     };

@@ -196,6 +196,19 @@
     };
   };
 
+  // Versão original da tela de saldos, usada só no teste de preferência A/B
+  S.saldosV1 = (st, id) => {
+    const d = debts(st, id), my = r2(net(st, id).eu || 0);
+    const pill = 'style="height:22px;padding:0 7px;border:1px solid #1a1a1a;border-radius:4px;font-size:10px;font-weight:700"';
+    return {
+      body: `${hdr('Saldos', { left: 'back', right: `<span class="ib">${ic.dots}</span>` })}<div class="pad center"><p class="big2" style="margin-top:8px">${brl(my)}</p><p class="muted" style="color:#8a8a8a">te devem</p></div>
+        <div class="pad"><span class="lbl" style="color:#9a9a9a">Resumo das dívidas</span>
+        ${d.map((x) => `<div class="prow">${av(x.from, 'sm')}<span><b>${nm(x.from)}</b> <span style="color:#9a9a9a">→ ${nm(x.to)}</span></span><span style="text-align:right"><b>${brl(x.val)}</b><br><span ${pill}>${x.to === 'eu' ? 'Cobrar via Pix' : 'Pagar via Pix'}</span></span></div>`).join('')}
+        <div style="margin-top:20px;border:1px solid #e2e2e2;border-radius:10px;padding:12px"><span class="lbl" style="margin:0 0 4px;color:#9a9a9a">Sugestão de quitação</span><p style="margin:0;font-size:13px;color:#9a9a9a">Lucas, Maria e Ana podem pagar Você diretamente para zerar as dívidas.</p></div></div>`,
+      foot: `<div class="foot"><button class="btn2">Marcar tudo como pago</button><button class="btn" style="margin-top:10px">Pagar via Pix</button></div>`,
+    };
+  };
+
   S.pend = (st) => {
     const m = mine(st), gn = (g) => esc(grp(st, g).name);
     return {

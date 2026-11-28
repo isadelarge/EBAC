@@ -7,15 +7,23 @@ A pasta tem duas páginas:
 
 ## O que o teste mede
 
-| Tipo de teste | Como aparece |
-|---|---|
-| Teste de 5 segundos | A tela inicial aparece por 5 segundos e depois a pessoa conta o que lembra. |
-| Teste de tarefas | São 5 tarefas, as mesmas do seu mapeamento. O teste registra sucesso total, parcial ou não concluída, o tempo e os toques sem ação (erros). |
-| Primeiro clique | Mostra se o primeiro toque de cada tarefa foi pelo caminho esperado. |
-| Mapa de calor | Registra todos os toques por tela. No painel dá para filtrar por tarefa e por participante. |
-| SEQ | Depois de cada tarefa a pessoa responde "quão fácil foi", de 1 a 7. |
-| SUS | Questionário padrão de 10 frases no final. A nota vai de 0 a 100 e 68 é a média de mercado. |
-| Perguntas abertas | No final: o que mais gostou e o que mais incomodou. |
+| Tipo de teste | Como aparece | O que responde |
+|---|---|---|
+| Teste de 5 segundos | A tela inicial aparece por 5 segundos e depois a pessoa conta o que lembra | O app comunica para que serve? |
+| Compreensão de rótulos | 3 perguntas antes de usar: "Lembrar", "Te devem" e "Proporcional à renda" | Os nomes se explicam sozinhos? |
+| Teste de tarefas | 5 tarefas do seu mapeamento, com sucesso total, parcial ou não concluída, tempo e toques sem ação | As pessoas conseguem fazer o essencial? |
+| Primeiro clique | Se o primeiro toque de cada tarefa foi pelo caminho esperado | O caminho é encontrável? |
+| Hesitação | Tempo até o primeiro toque em cada tarefa | A pessoa sabe por onde começar? |
+| Eficiência do caminho | Caminho percorrido comparado com o caminho mínimo, tela a tela | Onde as pessoas se perdem? |
+| Toques repetidos | 3 ou mais toques seguidos no mesmo ponto | Onde há frustração? |
+| Mapa de calor | Todos os toques por tela, filtráveis por tarefa e participante | Onde a atenção vai? |
+| SEQ | Nota de 1 a 7 de facilidade depois de cada tarefa | Qual tarefa parece mais difícil? |
+| Preferência A/B | Tela de saldos original comparada com a corrigida, em ordem sorteada | A correção melhorou? |
+| SUS | Questionário padrão de 10 frases | Usabilidade geral, de 0 a 100 |
+| Confiança e transparência | 3 frases de 1 a 5 ligadas aos objetivos da pesquisa | O app passa confiança e evita conflito? |
+| Cartões de reação | A pessoa escolhe até 5 palavras entre 16 | Como o app é percebido? |
+| NPS | Nota de 0 a 10 para recomendar | Indício de adesão |
+| Notas do observador | Campo no painel para testes moderados | Falas e expressões |
 
 ## Objetivo, tarefas e critério de sucesso
 
@@ -43,7 +51,7 @@ Para preencher o nome da pessoa automaticamente, acrescente `?p=Nome` no fim do 
 
 Quando a pessoa termina o teste, as respostas vão sozinhas para o Firebase (Cloud Firestore), na coleção `respostas`. Se a internet falhar, aparece a opção de mandar o arquivo pelo WhatsApp, baixar o arquivo ou copiar um código.
 
-Para ver os resultados, abra o `painel.html` e toque em **Entrar com Google e buscar respostas**. Só a conta liberada nas regras do banco consegue ler. Arquivos e códigos recebidos pelo WhatsApp também podem ser carregados no painel.
+Para ver os resultados, abra o `painel.html` e toque em **Entrar com Google e buscar respostas**. O botão **Baixar síntese para análise** gera um arquivo `.md` com todas as métricas, o mapa de calor resumido e o detalhe de cada participante, pronto para ser analisado pelo Claude. Só a conta liberada nas regras do banco consegue ler. Arquivos e códigos recebidos pelo WhatsApp também podem ser carregados no painel.
 
 ### Configuração do Firebase (uma vez só)
 
