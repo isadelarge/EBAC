@@ -130,7 +130,7 @@
     phase = 'intro';
     page(`<span class="eyebrow">Tarefa ${ti + 1} de ${TASKS.length}</span><h1>${ti === 0 ? 'Vamos começar' : 'Próxima tarefa'}</h1>
       <div class="scen"><p>${esc(t.cen)}</p><b>${esc(t.tar)}</b></div>
-      <p class="small">Faça do jeito que você faria no seu celular. Se travar, pode tocar em Pular tarefa.</p>
+      <p class="small">Faça do jeito que você faria no seu celular. Se travar, pode tocar em Pular.</p>
       <button class="btn" id="go">Começar tarefa</button>`);
     document.getElementById('go').onclick = startTask;
   }
@@ -149,8 +149,8 @@
   /* ---------- app dentro da página ---------- */
   function mountApp(withBar) {
     const t = TASKS[ti];
-    root.innerHTML = `<div id="run">${withBar ? `<div class="tbar"><span class="tt">Tarefa ${ti + 1}/${TASKS.length}</span>
-      <button id="b-ver">Ver tarefa</button>${t.pergunta ? '<button id="b-fim" class="solid">Terminei</button>' : ''}<button id="b-pular">Pular tarefa</button></div>` : ''}
+    root.innerHTML = `<div id="run">${withBar ? `<div class="tbar"><span class="tt"><span class="lg">Tarefa </span>${ti + 1}/${TASKS.length}</span>
+      <button id="b-ver">Ver tarefa</button>${t.pergunta ? '<button id="b-fim" class="solid">Terminei</button>' : ''}<button id="b-pular">Pular</button></div>` : ''}
       <div id="vp"><div id="app" class="app"></div></div></div>`;
     appEl = document.getElementById('app');
     fit();
@@ -176,8 +176,8 @@
     const W = framed ? 390 : innerWidth;
     const H = framed ? Math.min(900, innerHeight - 48) : innerHeight;
     if (framed) { run.style.width = W + 'px'; run.style.height = H + 'px'; } else { run.style.width = ''; run.style.height = ''; }
-    const bar = run.querySelector('.tbar');
-    const vpH = H - (bar ? bar.offsetHeight : 0);
+    // mede a área real do app (desconta a barra de tarefas e a barra de gestos do iPhone)
+    const vpH = document.getElementById('vp').clientHeight || H;
     scale = W / 390; appH = vpH / scale;
     appEl.style.width = '390px'; appEl.style.height = appH + 'px'; appEl.style.transform = `scale(${scale})`;
   }

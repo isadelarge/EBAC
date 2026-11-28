@@ -147,3 +147,4 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .feed{padding:12px 0;border-bottom:1px solid var(--line)}
 .feed b{font-weight:600}
 .feed span{display:block;font-size:13px;color:var(--ink2)}
+.sheet > .btn:last-child{position:sticky;bottom:-22px;box-shadow:0 -12px 0 12px #fff}
