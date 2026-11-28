@@ -80,8 +80,22 @@
       <button class="btn" id="w-go" ${R.consent && R.perfil.divide && R.perfil.usouApp ? '' : 'disabled'}>Começar</button>`);
     const nome = document.getElementById('w-nome');
     nome.oninput = () => (R.nome = nome.value.trim());
-    root.querySelectorAll('.opt').forEach((b) => (b.onclick = () => { R.perfil[b.dataset.k] = b.dataset.v; welcome(); }));
-    document.getElementById('w-ok').onclick = () => { R.consent = !R.consent; welcome(); };
+    // atualiza no lugar, sem redesenhar a página, para não voltar ao topo
+    const go = document.getElementById('w-go'), ok = document.getElementById('w-ok');
+    const pronto = () => (go.disabled = !(R.consent && R.perfil.divide && R.perfil.usouApp));
+    root.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
+      R.perfil[b.dataset.k] = b.dataset.v;
+      root.querySelectorAll(`.opt[data-k="${b.dataset.k}"]`).forEach((x) => x.classList.toggle('on', x === b));
+      pronto();
+    }));
+    ok.onclick = () => {
+      R.consent = !R.consent;
+      ok.setAttribute('aria-checked', R.consent);
+      const c = ok.querySelector('.chk');
+      c.classList.toggle('on', R.consent);
+      c.innerHTML = R.consent ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12.5 4.5 4.5L19 7"/></svg>' : '';
+      pronto();
+    };
     document.getElementById('w-go').onclick = () => { if (!R.nome) R.nome = 'Participante'; fiveIntro(); };
   }
 
@@ -181,7 +195,8 @@
   function draw() {
     const key = P.screenKey(st);
     const scr = appEl.querySelector('.scr');
-    const keep = key === lastKey && scr ? scr.scrollTop : 0;
+    // mantém a rolagem enquanto for a mesma tela, mesmo abrindo ou fechando uma folha (+sheet)
+    const keep = key.split('+')[0] === lastKey.split('+')[0] && scr ? scr.scrollTop : 0;
     appEl.innerHTML = P.render(st);
     const ns = appEl.querySelector('.scr');
     if (ns) ns.scrollTop = keep;
