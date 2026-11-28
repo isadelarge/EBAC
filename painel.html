@@ -104,10 +104,10 @@
   async function fbBuscar() {
     status('Buscando respostas...');
     try { const m = await fbMod(); const rs = await m.listar(); let n = 0; rs.forEach((r) => (n += add(r))); persist(); status(`${n} resposta(s) no Firebase.`); draw(); }
-    catch (e) { console.error(e); status(e && e.code === 'permission-denied' ? 'Esta conta não tem permissão para ler as respostas. Confira o e-mail nas regras do Firestore.' : 'Não consegui buscar as respostas: ' + ((e && (e.code || e.message)) || e)); }
+    catch (e) { console.error(e); status(e && e.code === 'permission-denied' ? `A conta ${(window.__fbUser && window.__fbUser.email) || ''} não tem permissão para ler as respostas. O e-mail nas regras do Firestore precisa ser exatamente este.` : 'Não consegui buscar as respostas: ' + ((e && (e.code || e.message)) || e)); }
   }
   fbMod().then((m) => m.aoMudarLogin((u) => {
-    $('#fbin').hidden = !!u; $('#fbget').hidden = $('#fbout').hidden = !u;
+    window.__fbUser = u; $('#fbin').hidden = !!u; $('#fbget').hidden = $('#fbout').hidden = !u;
     if (u) { $('#fbout').textContent = `Sair (${u.email})`; fbBuscar(); }
   })).catch(() => status('Firebase indisponível. Use os arquivos.'));
   const ERR = { 'auth/unauthorized-domain': 'Este endereço não está liberado no Firebase. Adicione o domínio em Authentication > Configurações > Domínios autorizados.', 'auth/popup-blocked': 'O navegador bloqueou a janela de login. Libere pop-ups para este site e tente de novo.', 'auth/popup-closed-by-user': 'A janela de login foi fechada antes de terminar.', 'auth/operation-not-allowed': 'O login com Google não está ativado no Firebase.' };
