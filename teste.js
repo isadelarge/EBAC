@@ -414,21 +414,37 @@
 
   function sendPage() {
     phase = 'send';
-    const ep = P.CONFIG.endpoint;
     page(`<span class="eyebrow">Fim do teste</span><h1>Muito obrigada!</h1>
-      <p>Seu feedback ajuda muito a melhorar o app. ${ep ? '<span id="st">Enviando suas respostas...</span>' : 'Agora é só mandar suas respostas para quem te convidou.'}</p>
-      <button class="btn" id="share">${ep ? 'Enviar também como arquivo' : 'Enviar respostas'}</button>
-      <button class="btn2" id="dl" style="margin-top:10px">Baixar arquivo</button>
-      <button class="btn2" id="cp" style="margin-top:10px">Copiar código das respostas</button>
-      <p class="small" id="msg" role="status" style="margin-top:14px"></p>
-      <p class="small">No celular, o botão Enviar respostas abre o compartilhamento. Escolha o WhatsApp e mande para quem te convidou.</p>`);
+      <p>Seu feedback ajuda muito a melhorar o app.</p>
+      <p id="st" role="status"><b>Enviando suas respostas...</b></p>
+      <div id="reserva" hidden>
+        <button class="btn2" id="retry">Tentar enviar de novo</button>
+        <p class="small" style="margin-top:18px">Se continuar sem enviar, mande o arquivo para quem te convidou:</p>
+        <button class="btn" id="share">Enviar respostas pelo WhatsApp</button>
+        <button class="btn2" id="dl" style="margin-top:10px">Baixar arquivo</button>
+        <button class="btn2" id="cp" style="margin-top:10px">Copiar código das respostas</button>
+        <p class="small" id="msg" role="status" style="margin-top:14px"></p>
+      </div>`);
     const msg = (t) => (document.getElementById('msg').textContent = t);
     const blob = () => new Blob([JSON.stringify(R)], { type: 'application/json' });
-    if (ep) {
-      fetch(ep, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(R) })
-        .then(() => (document.getElementById('st').textContent = 'Respostas enviadas.'))
-        .catch(() => (document.getElementById('st').textContent = 'Não consegui enviar automaticamente. Use o botão abaixo.'));
-    }
+    const enviar = async () => {
+      const stEl = document.getElementById('st');
+      stEl.innerHTML = '<b>Enviando suas respostas...</b>';
+      try {
+        if (R.enviado) throw 0;
+        const fb = await import('./fb.js');
+        await Promise.race([fb.salvar(R), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 15000))]);
+        R.enviado = true; save();
+        stEl.innerHTML = '<b>Respostas enviadas.</b> Pode fechar esta página.';
+        document.getElementById('reserva').hidden = true;
+      } catch (e) {
+        if (R.enviado) { stEl.innerHTML = '<b>Respostas enviadas.</b> Pode fechar esta página.'; return; }
+        stEl.innerHTML = '<b>Não consegui enviar automaticamente.</b> Verifique a internet e tente de novo.';
+        document.getElementById('reserva').hidden = false;
+      }
+    };
+    document.getElementById('retry').onclick = enviar;
+    enviar();
     document.getElementById('share').onclick = async () => {
       const f = new File([blob()], fileName(), { type: 'application/json' });
       try {

@@ -3,8 +3,7 @@
 (function () {
   'use strict';
 
-  // URL do Google Apps Script para receber os resultados automaticamente (opcional, ver LEIA-ME.md)
-  const CONFIG = { endpoint: '' };
+  const CONFIG = {};
 
   const NAMES = { eu: 'Você', lucas: 'Lucas', maria: 'Maria', ana: 'Ana', bia: 'Bia', caio: 'Caio', duda: 'Duda', luana: 'Luana', rafa: 'Rafa', joao: 'João' };
   const FULL = { bia: 'Bia Souza', lucas: 'Lucas Lima', luana: 'Luana Reis' };

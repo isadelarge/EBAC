@@ -35,27 +35,39 @@ A T3 também cobre a sua tarefa 5 do mapeamento ("receber um lembrete"), porque 
 
 Escolha uma das duas opções:
 
-1. **Netlify Drop**, que é o mais rápido. Abra app.netlify.com/drop e arraste a pasta `teste-usabilidade` inteira. Em segundos sai um link público, e é esse link que você manda.
-2. **GitHub Pages**. Suba a pasta para um repositório e ative o Pages em Settings. O link fica no formato `https://seu-usuario.github.io/nome-do-repo/`.
+O código está em github.com/isadelarge/EBAC e já roda em `https://isadelarge.github.io/EBAC/`. Para usar o Vercel, importe o repositório, escolha o preset "Other" e deixe os campos de build vazios.
 
 Para preencher o nome da pessoa automaticamente, acrescente `?p=Nome` no fim do link. Exemplo: `.../index.html?p=Joana`.
 
 ## Como os resultados chegam até você
 
-No final do teste, a pessoa toca em **Enviar respostas**. No celular isso abre o compartilhamento, e ela manda o arquivo pelo WhatsApp. Se não funcionar, ela pode baixar o arquivo ou copiar um código e colar na conversa.
+Quando a pessoa termina o teste, as respostas vão sozinhas para o Firebase (Cloud Firestore), na coleção `respostas`. Se a internet falhar, aparece a opção de mandar o arquivo pelo WhatsApp, baixar o arquivo ou copiar um código.
 
-Para ver os resultados, abra o `painel.html` e carregue os arquivos ou cole os códigos. Os dados ficam salvos só no seu navegador.
+Para ver os resultados, abra o `painel.html` e toque em **Entrar com Google e buscar respostas**. Só a conta liberada nas regras do banco consegue ler. Arquivos e códigos recebidos pelo WhatsApp também podem ser carregados no painel.
 
-### Coleta automática (opcional)
+### Configuração do Firebase (uma vez só)
 
-Se quiser que os resultados caiam numa planilha sem ninguém precisar mandar nada:
+1. Em **Authentication > Método de login**, ative o **Google**.
+2. Em **Authentication > Configurações > Domínios autorizados**, adicione `isadelarge.github.io` e o domínio do Vercel, por exemplo `seu-projeto.vercel.app`.
+3. Em **Firestore Database > Regras**, cole as regras abaixo, troque `SEU_EMAIL@gmail.com` pelo e-mail da conta Google que vai abrir o painel e clique em **Publicar**:
 
-1. Crie uma Planilha Google e abra Extensões > Apps Script.
-2. Cole o conteúdo de `coleta.gs` e salve.
-3. Clique em Implantar > Nova implantação > App da Web, com acesso para "Qualquer pessoa". Copie a URL gerada.
-4. No `proto.js`, cole a URL em `CONFIG = { endpoint: '...' }`. Depois suba a pasta de novo.
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /respostas/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['nome', 'susScore', 'criadoEm', 'dados'])
+                    && request.resource.data.dados is string
+                    && request.resource.data.dados.size() < 500000;
+      allow read, delete: if request.auth != null
+                    && request.auth.token.email == 'SEU_EMAIL@gmail.com';
+      allow update: if false;
+    }
+  }
+}
+```
 
-Com isso o painel ganha o botão **Buscar da planilha**.
+Com isso, qualquer pessoa consegue enviar respostas, mas ninguém consegue ler, alterar ou apagar, a não ser você.
 
 ## Dicas do módulo para rodar
 
