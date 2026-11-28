@@ -38,6 +38,17 @@
   .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:#555;margin-top:12px}
   .legend i{display:block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#2b6cff,#22c55e,#facc15,#ef4444)}
   .muted2{font-size:13px;color:#666}
+  .views{display:flex;gap:6px;margin:28px 0 0;border-bottom:1.5px solid #e2e2e2}
+  .views button{height:46px;padding:0 18px;font-weight:600;font-size:15px;color:#666;border-bottom:3px solid transparent;margin-bottom:-1.5px}
+  .views button.on{color:#1a1a1a;border-bottom-color:#1a1a1a}
+  .views #nt{display:inline-block;min-width:22px;padding:1px 7px;border-radius:11px;background:#ececec;font-size:12px;margin-left:4px}
+  .trow{cursor:pointer}
+  .trow:hover td{background:#f7f7f5}
+  .danger{height:42px;padding:0 16px;border-radius:10px;border:1.5px solid #b3261e;color:#b3261e;font-weight:600;font-size:14px;background:#fff}
+  .back{height:40px;padding:0 14px 0 10px;border-radius:10px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+  .back:hover{background:#ececec}
+  .dhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:22px}
+  .dhead h2{margin:0;font-size:24px}
   #status{font-size:14px;font-weight:600;color:#1a1a1a}
   .linp{flex:1;min-width:200px;height:42px;border:1.5px solid #cfcfcf;border-radius:10px;padding:0 12px;font-size:14px;background:#fff}
   .quote{border-left:3px solid #1a1a1a;padding:4px 0 4px 12px;margin:10px 0;font-size:15px}
@@ -80,6 +91,10 @@
     <div class="row" style="margin-top:8px"><button class="b2" id="addcodes">Adicionar códigos</button></div>
   </div>
 
+  <nav class="views" role="tablist" aria-label="Telas do painel">
+    <button role="tab" data-view="geral">Visão geral</button>
+    <button role="tab" data-view="lista">Testes realizados <span id="nt"></span></button>
+  </nav>
   <div id="out"></div>
 </div>
 <script src="proto.js"></script>
@@ -116,7 +131,7 @@
     for (const l of $('#codes').value.split(/\s+/)) { try { n += add(await decode(l)); } catch (_) {} }
     $('#codes').value = ''; persist(); status(`${n} participante(s) carregado(s).`); draw();
   };
-  $('#sint').onclick = () => { if (!window.__rs || !window.__rs.length) { status('Carregue as respostas antes de baixar a síntese.'); return; } sintese(window.__rs); status('Síntese baixada.'); };
+  $('#sint').onclick = () => { if (!window.__rs || !window.__rs.length) { status('Carregue as respostas antes de baixar a síntese.'); return; } sintese(window.__rs); status(window.__rs.length === 1 ? 'Síntese deste teste baixada.' : `Síntese de ${window.__rs.length} testes baixada.`); };
   $('#clear').onclick = () => { if (confirm('Apagar todos os resultados carregados neste navegador?')) { data = {}; notes = {}; persist(); draw(); } };
   const base = new URL('./', location.href).href;
   const linkAtual = () => { const n = $('#lnome').value.trim(); return base + (n ? '?p=' + encodeURIComponent(n) : ''); };
@@ -160,11 +175,68 @@
     return p.join('. ');
   };
 
+  let view = 'geral';
+  try { view = sessionStorage.getItem('ut-view') || 'geral'; } catch (_) {}
+  const setView = (v) => { view = v; try { sessionStorage.setItem('ut-view', v); } catch (_) {} draw(); scrollTo({ top: $('.views').offsetTop - 10 }); };
+  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+  const DIV = { parceiro: 'Parceiro(a)', amigos: 'Amigos ou república', familia: 'Família', ninguem: 'Não divide' };
+  const dt = (iso) => { const d = new Date(iso); return isNaN(d) ? '-' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  const dur = (r) => { const a = new Date(r.inicio), b = new Date(r.fim); return isNaN(b) ? '-' : Math.max(1, Math.round((b - a) / 60000)) + ' min'; };
+
+  async function excluirTeste(r) {
+    if (!confirm(`Excluir o teste de ${r.nome} (${dt(r.fim || r.inicio)})?\n\nEle sai do painel e do Firebase. Não dá para desfazer.`)) return;
+    status('Excluindo...');
+    let msg = '';
+    try { const n = await (await fbMod()).excluir(r.id); msg = n ? 'Teste excluído do painel e do Firebase.' : 'Teste excluído do painel (não estava no Firebase).'; }
+    catch (e) {
+      if (e && e.code === 'sem-login') {
+        status('');
+        if (!confirm('Você não entrou com Google, então o teste continua guardado no Firebase e volta quando você atualizar as respostas.\n\nOK exclui só deste painel. Cancelar para entrar com Google antes.')) return;
+        msg = 'Excluído só deste painel. Ele continua no Firebase.';
+      } else { status('Não consegui excluir do Firebase: ' + ((e && (e.code || e.message)) || e) + '. Nada foi apagado.'); return; }
+    }
+    delete data[r.id];
+    Object.keys(notes).forEach((k) => { if (k.startsWith(r.id) || k === 'obs-' + r.id) delete notes[k]; });
+    persist(); status(msg); setView('lista');
+  }
+
   function draw() {
     Object.keys(data).forEach((k) => { if (!add(data[k])) delete data[k]; });
-    const rs = Object.values(data).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
-    if (!rs.length) { window.__rs = []; $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Quando alguém terminar o teste, carregue aqui o arquivo ou o código que a pessoa mandou.</p>'; return; }
-    rs.forEach((r, i) => (r.cod = 'P' + (i + 1)));
+    const all = Object.values(data).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
+    all.forEach((r, i) => (r.cod = 'P' + (i + 1)));
+    $('#nt').textContent = all.length;
+    const sel = data[view];
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view || (b.dataset.view === 'lista' && !!sel)));
+    if (!all.length) { window.__rs = []; $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Entre com Google para buscar as respostas, ou carregue os arquivos e códigos que as pessoas mandaram.</p>'; return; }
+    if (view === 'lista') return lista(all);
+    if (sel) {
+      $('#out').innerHTML = `<div class="dhead"><div><button class="back" id="voltar">← Testes realizados</button><h2>${sel.cod} ${esc(sel.nome)}</h2>
+        <p class="muted2" style="margin:4px 0 0">Enviado em ${dt(sel.fim || sel.inicio)} • ${dur(sel)} • ${esc(DIV[sel.perfil.divide] || sel.perfil.divide || '')} • ${sel.tela.mobile ? 'celular' : 'computador'}</p></div>
+        <button class="danger" id="excluir">Excluir este teste</button></div><div id="rep"></div>`;
+      $('#voltar').onclick = () => setView('lista');
+      $('#excluir').onclick = () => excluirTeste(sel);
+      return report([sel], true, $('#rep'));
+    }
+    if (view !== 'geral') { view = 'geral'; }
+    $('#out').innerHTML = '<div id="rep"></div>';
+    report(all, false, $('#rep'));
+  }
+
+  function lista(all) {
+    const ord = all.slice().sort((a, b) => String(b.fim || b.inicio).localeCompare(String(a.fim || a.inicio)));
+    $('#out').innerHTML = `<p class="muted2" style="margin:16px 0 10px">Clique num teste para ver só as métricas dele. O mais recente aparece primeiro.</p>
+      <div class="tbl box" style="padding:0"><table><thead><tr><th>Código</th><th>Nome</th><th>Data e hora do envio</th><th>Duração</th><th>Tarefas concluídas</th><th>Divide com</th><th>Aparelho</th><th>SUS</th><th>NPS</th><th></th></tr></thead><tbody>
+      ${ord.map((r) => `<tr class="trow" data-open="${r.id}" tabindex="0"><td>${r.cod}</td><td><b>${esc(r.nome)}</b></td><td>${dt(r.fim || r.inicio)}</td><td>${dur(r)}</td><td>${r.tarefas.filter((t) => t.ok === 'total').length} de ${r.tarefas.length}</td><td>${esc(DIV[r.perfil.divide] || r.perfil.divide || '')}</td><td>${r.tela.mobile ? 'Celular' : 'Computador'}</td><td>${f1(r.susScore)}</td><td>${r.nps ?? '-'}</td>
+        <td style="white-space:nowrap"><button class="b2" style="height:34px" data-open="${r.id}">Ver métricas</button> <button class="danger" style="height:34px" data-x="${r.id}">Excluir</button></td></tr>`).join('')}</tbody></table></div>`;
+    window.__rs = all;
+    $('#out').querySelectorAll('[data-open]').forEach((el) => {
+      el.onclick = (e) => { if (e.target.closest('[data-x]')) return; e.stopPropagation(); setView(el.dataset.open); };
+      el.onkeydown = (e) => { if (e.key === 'Enter') setView(el.dataset.open); };
+    });
+    $('#out').querySelectorAll('[data-x]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); excluirTeste(data[b.dataset.x]); }));
+  }
+
+  function report(rs, unico, out) {
     const tasks = Object.keys(TN);
     const per = tasks.map((id) => {
       const ts = rs.map((r) => r.tarefas.find((t) => t.id === id)).filter(Boolean);
@@ -176,19 +248,11 @@
     const allOk = avg(rs.flatMap((r) => r.tarefas.map((t) => (t.ok === 'total' ? 1 : 0))));
     const susTxt = sus == null ? '' : sus >= 80.3 ? 'excelente' : sus >= 68 ? 'acima da média' : sus >= 51 ? 'abaixo da média' : 'ruim';
 
-    let h = `<h2>Resumo</h2><div class="grid">
-      <div class="box kpi"><span>Participantes</span><b>${rs.length}</b></div>
+    let h = `<h2>${unico ? 'Resumo deste teste' : 'Resumo de todos os testes'}</h2><div class="grid">
+      ${unico ? `<div class="box kpi"><span>NPS (0 a 10)</span><b>${rs[0].nps ?? '-'}</b></div>` : `<div class="box kpi"><span>Participantes</span><b>${rs.length}</b></div>`}
       <div class="box kpi"><span>Tarefas concluídas</span><b>${f1(allOk * 100, '%')}</b></div>
-      <div class="box kpi"><span>SUS médio</span><b>${f1(sus)}</b><span>${susTxt}</span></div>
+      <div class="box kpi"><span>${unico ? 'SUS' : 'SUS médio'}</span><b>${f1(sus)}</b><span>${susTxt}</span></div>
       <div class="box kpi"><span>Toques registrados</span><b>${rs.reduce((s, r) => s + r.cliques.length, 0)}</b></div></div>`;
-
-    const DIV = { parceiro: 'Parceiro(a)', amigos: 'Amigos ou república', familia: 'Família', ninguem: 'Não divide' };
-    const dt = (iso) => { const d = new Date(iso); return isNaN(d) ? '-' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
-    const dur = (r) => { const a = new Date(r.inicio), b = new Date(r.fim); return isNaN(b) ? '-' : Math.max(1, Math.round((b - a) / 60000)) + ' min'; };
-    const lista = rs.slice().sort((a, b) => String(b.fim || b.inicio).localeCompare(String(a.fim || a.inicio)));
-    h += `<h2>Participantes</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Código</th><th>Nome</th><th>Enviado em</th><th>Duração</th><th>Tarefas concluídas</th><th>Divide com</th><th>Já usou app</th><th>Aparelho</th><th>SUS</th><th></th></tr></thead><tbody>
-      ${lista.map((r) => `<tr><td>${r.cod}</td><td><b>${esc(r.nome)}</b></td><td>${dt(r.fim || r.inicio)}</td><td>${dur(r)}</td><td>${r.tarefas.filter((t) => t.ok === 'total').length} de ${r.tarefas.length}</td><td>${esc(DIV[r.perfil.divide] || r.perfil.divide || '')}</td><td>${r.perfil.usouApp === 'sim' ? 'Sim' : r.perfil.usouApp === 'nao' ? 'Não' : ''}</td><td>${r.tela.mobile ? 'Celular' : 'Computador'}</td><td>${f1(r.susScore)}</td><td><button class="b2" style="height:34px" data-del="${r.id}" title="Remove só deste navegador">Remover</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="muted2">Remover tira a pessoa só deste painel, a resposta continua no Firebase.</p>`;
 
     h += `<h2>Por tarefa</h2><div class="tbl box" style="padding:0"><table><thead><tr><th>Tarefa</th><th>Concluiu</th><th>Parcial</th><th>Tempo médio</th><th>Toques sem ação</th><th>Primeiro toque certo</th><th>Tempo até o 1º toque</th><th>Eficiência do caminho</th><th>Toques repetidos</th><th>Facilidade (SEQ 1 a 7)</th></tr></thead><tbody>
       ${per.map((p) => `<tr><td>${TN[p.id]}</td><td>${f1(p.ok * 100, '%')}</td><td>${f1(p.par * 100, '%')}</td><td>${f1(p.tempo, 's')}</td><td>${f1(p.erros)}</td><td>${f1(p.fc * 100, '%')}</td><td>${f1(p.hes, 's')}</td><td>${f1(p.efi * 100, '%')}</td><td>${f1(p.rage)}</td><td>${f1(p.seq)}</td></tr>`).join('')}</tbody></table></div>
@@ -212,7 +276,7 @@
     h += `<h2>Mapa de calor</h2><div class="heat"><div class="ctrl box">
       <label for="hs">Tela</label><select id="hs">${ks.map((k) => `<option value="${esc(k)}">${esc(sname(k))} (${keys[k]})</option>`).join('')}</select>
       <label for="ht">Tarefa</label><select id="ht"><option value="">Todas</option>${tasks.map((t) => `<option value="${t}">${TN[t]}</option>`).join('')}</select>
-      <label for="hp">Participante</label><select id="hp"><option value="">Todos</option>${rs.map((r) => `<option value="${r.id}">${r.cod} ${esc(r.nome)}</option>`).join('')}</select>
+      <label for="hp" ${unico ? 'hidden' : ''}>Participante</label><select id="hp" ${unico ? 'hidden' : ''}><option value="">Todos</option>${rs.map((r) => `<option value="${r.id}">${r.cod} ${esc(r.nome)}</option>`).join('')}</select>
       <label for="hm">Visualização</label><select id="hm"><option value="heat">Mapa de calor</option><option value="dots">Pontos (vazado = toque sem ação)</option><option value="first">Só primeiro toque de cada tarefa</option></select>
       <div class="legend"><span>poucos</span><i></i><span>muitos</span></div>
       <p class="muted2" id="hn"></p><p class="muted2">A tela é redesenhada com dados de exemplo, então textos e valores podem diferir um pouco do que cada pessoa viu.</p></div>
@@ -221,10 +285,9 @@
     h += `<h2>Teste de 5 segundos</h2><div class="box">${rs.map((r) => `<div class="quote">${esc(r.cinco || 'Sem resposta')}<span>${r.cod} ${esc(r.nome)}</span></div>`).join('')}</div>`;
     h += `<h2>O que as pessoas disseram</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="box"><b>O que mais gostaram</b>${rs.filter((r) => r.gostou).map((r) => `<div class="quote">${esc(r.gostou)}<span>${r.cod}</span></div>`).join('') || '<p class="muted2">Nada ainda.</p>'}</div>
       <div class="box"><b>O que incomodou ou confundiu</b>${rs.filter((r) => r.incomodou).map((r) => `<div class="quote">${esc(r.incomodou)}<span>${r.cod}</span></div>`).join('') || '<p class="muted2">Nada ainda.</p>'}</div></div>`;
-    $('#out').innerHTML = h;
+    out.innerHTML = h;
 
-    $('#out').querySelectorAll('[data-k]').forEach((el) => (el.oninput = el.onchange = () => { const n = (notes[el.dataset.k] = notes[el.dataset.k] || {}); n[el.dataset.f] = el.value; persist(); }));
-    $('#out').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { delete data[b.dataset.del]; persist(); draw(); }));
+    out.querySelectorAll('[data-k]').forEach((el) => (el.oninput = el.onchange = () => { const n = (notes[el.dataset.k] = notes[el.dataset.k] || {}); n[el.dataset.f] = el.value; persist(); }));
     $('#csv').onclick = () => csv(rs);
     ['#hs', '#ht', '#hp', '#hm'].forEach((s) => ($(s).onchange = () => heat(rs)));
     $('#cp').onchange = () => caminhos(rs); caminhos(rs);
