@@ -77,7 +77,7 @@
   let data = {}, notes = {};
   try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); notes = JSON.parse(localStorage.getItem(NOTES) || '{}'); } catch (_) {}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(NOTES, JSON.stringify(notes)); } catch (_) {} };
-  const add = (r) => { if (r && r.id && r.tarefas) { data[r.id] = r; return 1; } return 0; };
+  const add = (r) => { if (r && r.id && r.inicio && Array.isArray(r.tarefas) && Array.isArray(r.cliques)) { r.perfil = r.perfil || {}; r.tela = r.tela || {}; data[r.id] = r; return 1; } return 0; };
   const status = (t) => ($('#status').textContent = t);
 
   $('#files').onchange = async (e) => {
@@ -103,7 +103,7 @@
   async function fbBuscar() {
     status('Buscando respostas...');
     try { const m = await fbMod(); const rs = await m.listar(); let n = 0; rs.forEach((r) => (n += add(r))); persist(); status(`${n} resposta(s) no Firebase.`); draw(); }
-    catch (e) { status(e && e.code === 'permission-denied' ? 'Esta conta não tem permissão para ler as respostas.' : 'Não consegui buscar as respostas.'); }
+    catch (e) { console.error(e); status(e && e.code === 'permission-denied' ? 'Esta conta não tem permissão para ler as respostas. Confira o e-mail nas regras do Firestore.' : 'Não consegui buscar as respostas: ' + ((e && (e.code || e.message)) || e)); }
   }
   fbMod().then((m) => m.aoMudarLogin((u) => {
     $('#fbin').hidden = !!u; $('#fbget').hidden = $('#fbout').hidden = !u;
@@ -126,7 +126,8 @@
   };
 
   function draw() {
-    const rs = Object.values(data).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    Object.keys(data).forEach((k) => { if (!add(data[k])) delete data[k]; });
+    const rs = Object.values(data).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
     if (!rs.length) { $('#out').innerHTML = '<h2>Nenhum resultado ainda</h2><p class="muted2">Quando alguém terminar o teste, carregue aqui o arquivo ou o código que a pessoa mandou.</p>'; return; }
     rs.forEach((r, i) => (r.cod = 'P' + (i + 1)));
     const tasks = Object.keys(TN);
