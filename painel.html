@@ -38,6 +38,7 @@
   .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:#555;margin-top:12px}
   .legend i{display:block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#2b6cff,#22c55e,#facc15,#ef4444)}
   .muted2{font-size:13px;color:#666}
+  #status{font-size:14px;font-weight:600;color:#1a1a1a}
   .quote{border-left:3px solid #1a1a1a;padding:4px 0 4px 12px;margin:10px 0;font-size:15px}
   .quote span{display:block;font-size:12px;color:#666}
   @media (max-width:760px){.heat{grid-template-columns:1fr}.stage{transform:scale(.82);transform-origin:0 0;margin-bottom:-150px}}
@@ -109,7 +110,12 @@
     $('#fbin').hidden = !!u; $('#fbget').hidden = $('#fbout').hidden = !u;
     if (u) { $('#fbout').textContent = `Sair (${u.email})`; fbBuscar(); }
   })).catch(() => status('Firebase indisponível. Use os arquivos.'));
-  $('#fbin').onclick = async () => { try { await (await fbMod()).entrar(); } catch (e) { status('Não consegui entrar: ' + (e.code || e.message)); } };
+  const ERR = { 'auth/unauthorized-domain': 'Este endereço não está liberado no Firebase. Adicione o domínio em Authentication > Configurações > Domínios autorizados.', 'auth/popup-blocked': 'O navegador bloqueou a janela de login. Libere pop-ups para este site e tente de novo.', 'auth/popup-closed-by-user': 'A janela de login foi fechada antes de terminar.', 'auth/operation-not-allowed': 'O login com Google não está ativado no Firebase.' };
+  $('#fbin').onclick = async () => {
+    status('Abrindo o login do Google...');
+    try { const r = await (await fbMod()).entrar(); status(`Entrou como ${r.user.email}.`); fbBuscar(); }
+    catch (e) { console.error(e); status('Não consegui entrar. ' + (ERR[e.code] || e.code || e.message)); }
+  };
   $('#fbget').onclick = fbBuscar;
   $('#fbout').onclick = async () => (await fbMod()).sair();
 
