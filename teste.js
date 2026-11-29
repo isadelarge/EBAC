@@ -394,14 +394,29 @@
     const scale7 = Array.from({ length: 7 }, (_, i) => `<button data-v="${i + 1}" aria-label="${i + 1}">${i + 1}</button>`).join('');
     page(`<span class="eyebrow">Tarefa ${ti + 1} de ${TASKS.length}</span><h1>${res === 'total' ? 'Tarefa concluída' : res === 'parcial' ? 'Tarefa encerrada' : 'Tudo certo, vamos seguir'}</h1>
       <h2>De modo geral, essa tarefa foi:</h2><div class="scale" role="radiogroup">${scale7}</div><div class="ends"><span>Muito difícil</span><span>Muito fácil</span></div>
-      <h2>Quer comentar algo? <span class="small">(opcional)</span></h2><textarea class="field" id="c" placeholder="O que te ajudou ou atrapalhou?"></textarea>
+      <div id="cbox"></div>
+      <p class="err" id="e" role="alert"></p>
       <button class="btn" id="go" disabled>Continuar</button>`);
+    // sem moderador, a pergunta "por quê?" vira obrigatória quando a tarefa não foi bem
+    const obrigatorio = () => res !== 'total' || cur.pulou || cur.erros >= 3 || (cur.seq && cur.seq <= 3);
+    const caixa = () => {
+      const txt = (document.getElementById('c') || {}).value || '';
+      const ob = obrigatorio();
+      cur.comentarioObrigatorio = ob;
+      document.getElementById('cbox').innerHTML = ob
+        ? `<h2>${cur.pulou ? 'O que fez você pular essa tarefa?' : 'O que te atrapalhou nessa tarefa?'}</h2><p class="small" style="margin:-4px 0 8px">Conte com suas palavras o que você procurou, o que esperava encontrar e onde travou.</p><textarea class="field" id="c" placeholder="Ex.: procurei o botão de dividir e não achei">${esc(txt)}</textarea>`
+        : `<h2>Quer comentar algo? <span class="small">(opcional)</span></h2><textarea class="field" id="c" placeholder="O que te ajudou ou atrapalhou?">${esc(txt)}</textarea>`;
+    };
+    caixa();
     root.querySelectorAll('.scale button').forEach((b) => (b.onclick = () => {
+      const antes = obrigatorio();
       cur.seq = +b.dataset.v; root.querySelectorAll('.scale button').forEach((x) => x.classList.toggle('on', x === b));
+      if (antes !== obrigatorio()) caixa();
       document.getElementById('go').disabled = false;
     }));
     document.getElementById('go').onclick = () => {
       cur.comentario = document.getElementById('c').value.trim();
+      if (obrigatorio() && cur.comentario.length < 3) { document.getElementById('e').textContent = 'Conte rapidinho o que aconteceu. Isso ajuda muito a melhorar o app.'; document.getElementById('c').focus(); return; }
       R.tarefas.push(cur); save(); nextTask();
     };
   }
