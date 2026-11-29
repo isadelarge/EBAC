@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel da pesquisa</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+  :root { --ink: #1C1A18; --body: #3A3633; --muted: #6E6862; --line: #E6E0D9; --soft: #F7F4F0; --card: #fff; --acc: #B04F00; --acct: #FFF3E8; --err: #B3261E; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--soft); color: var(--body); font-size: 14px; line-height: 1.55; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; letter-spacing: -.02em; color: var(--ink); margin: 0 0 6px; }
+  h2 { font-size: 19px; letter-spacing: -.01em; color: var(--ink); margin: 36px 0 14px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .b { height: 42px; padding: 0 18px; border-radius: 12px; background: var(--ink); color: #fff; border: 0; font-weight: 700; }
+  .b2 { height: 42px; padding: 0 18px; border-radius: 12px; background: #fff; border: 1.5px solid var(--ink); font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; color: var(--ink); }
+  .danger { height: 34px; padding: 0 12px; border-radius: 10px; background: #fff; border: 1.5px solid var(--err); color: var(--err); font-weight: 700; font-size: 13px; }
+  .inp { flex: 1; min-width: 240px; height: 42px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; background: #fff; }
+  #status { font-weight: 600; color: var(--ink); }
+  .views { display: flex; gap: 4px; margin: 30px 0 0; border-bottom: 1.5px solid var(--line); }
+  .views button { height: 46px; padding: 0 18px; border: 0; background: none; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+  .views button.on { color: var(--ink); border-bottom-color: var(--ink); }
+  .views .n { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: #ECE6DF; font-size: 12px; margin-left: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .kpi b { display: block; font-size: 30px; letter-spacing: -.03em; color: var(--acc); line-height: 1.05; margin-bottom: 8px; }
+  .kpi span { color: var(--body); font-size: 13px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+  .chip { height: 36px; padding: 0 14px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; font-weight: 600; font-size: 13px; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .qs { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; }
+  @media (max-width: 560px) { .qs { grid-template-columns: 1fr; } }
+  .q h3 { font-size: 15px; color: var(--ink); margin: 0 0 4px; line-height: 1.35; }
+  .q .meta { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .bar { display: grid; grid-template-columns: minmax(130px, 1.1fr) 1fr 74px; gap: 12px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .bar .t { height: 10px; background: var(--soft); border-radius: 6px; overflow: hidden; }
+  .bar .t i { display: block; height: 100%; background: var(--ink); border-radius: 6px; }
+  .bar.top .t i { background: var(--acc); }
+  .bar .v { text-align: right; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .bar .v small { font-weight: 500; color: var(--muted); }
+  .avg { font-size: 28px; font-weight: 800; color: var(--acc); letter-spacing: -.02em; }
+  .quote { border-left: 3px solid var(--acc); padding: 6px 0 6px 12px; margin: 0 0 12px; color: var(--ink); }
+  .quote span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+  th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px; border-bottom: 1.5px solid var(--ink); }
+  td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: #FBF9F6; }
+  .tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; }
+  .det dt { font-weight: 700; color: var(--ink); margin-top: 14px; }
+  .det dd { margin: 4px 0 0; }
+  .muted { color: var(--muted); }
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Painel da pesquisa</h1>
+  <p class="sub">"Você e o seu banco". Entre com a sua conta Google para ver as respostas.</p>
+
+  <div class="box" style="margin-bottom:14px">
+    <b style="color:var(--ink)">Link do formulário para enviar</b>
+    <div class="row" style="margin-top:12px">
+      <input class="inp" id="link" readonly aria-label="Link do formulário">
+      <button class="b" id="lcopy">Copiar link</button>
+      <a class="b2" id="lwa" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+      <a class="b2" id="lopen" target="_blank" rel="noopener">Abrir formulário</a>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <button class="b" id="fbin">Entrar com Google e ver respostas</button>
+      <button class="b2" id="fbget" hidden>Atualizar</button>
+      <button class="b2" id="csv" hidden>Baixar planilha (CSV)</button>
+      <button class="b2" id="sint" hidden>Baixar síntese para análise</button>
+      <button class="b2" id="fbout" hidden>Sair</button>
+      <span id="status" role="status"></span>
+    </div>
+  </div>
+
+  <nav class="views" role="tablist">
+    <button data-view="geral" class="on">Resultados</button>
+    <button data-view="lista">Respostas <span class="n" id="nt">0</span></button>
+  </nav>
+  <div id="out"><div class="empty">Entre com Google para carregar as respostas.</div></div>
+</div>
+
+<script src="perguntas.js"></script>
+<script>
+(function () {
+  'use strict';
+  const Q = window.PERGUNTAS, $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fbMod = () => import('./fb.js');
+  let data = [], view = 'geral', filtro = 'todos';
+  const status = (t) => ($('#status').textContent = t);
+  const dt = (iso) => { const d = new Date(iso); return isNaN(d) ? '-' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  const pc = (n, t) => (t ? Math.round((n / t) * 100) : 0);
+
+  // link do formulário
+  const link = new URL('./', location.href).href;
+  $('#link').value = link; $('#lopen').href = link;
+  $('#lwa').href = 'https://wa.me/?text=' + encodeURIComponent(`Oi! Estou fazendo um projeto do meu curso de UX/UI sobre a relação das pessoas com os bancos. Você pode responder? São 12 perguntas rápidas, leva uns 4 minutos e é anônimo: ${link}\n\nSe puder repassar para mais gente, ajuda muito!`);
+  $('#lcopy').onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (_) { $('#link').select(); document.execCommand('copy'); } status('Link copiado.'); };
+
+  // login e dados
+  async function buscar() {
+    status('Carregando respostas...');
+    try { data = (await (await fbMod()).listar()).sort((a, b) => String(b.enviadoEm || b.fim).localeCompare(String(a.enviadoEm || a.fim))); data.forEach((r, i) => (r.cod = 'R' + (data.length - i))); status(`${data.length} resposta(s).`); draw(); }
+    catch (e) { console.error(e); status(e && e.code === 'permission-denied' ? 'Esta conta não tem permissão para ler as respostas. Confira as regras do Firestore.' : 'Não consegui carregar: ' + ((e && (e.code || e.message)) || e)); }
+  }
+  fbMod().then((m) => m.aoMudarLogin((u) => {
+    $('#fbin').hidden = !!u; ['#fbget', '#csv', '#sint', '#fbout'].forEach((s) => ($(s).hidden = !u));
+    if (u) { $('#fbout').textContent = 'Sair (' + u.email + ')'; buscar(); }
+  })).catch(() => status('Não consegui conectar ao Firebase.'));
+  $('#fbin').onclick = async () => { status('Abrindo o login do Google...'); try { await (await fbMod()).entrar(); } catch (e) { status('Não consegui entrar: ' + (e.code || e.message)); } };
+  $('#fbget').onclick = buscar;
+  $('#fbout').onclick = async () => { await (await fbMod()).sair(); data = []; draw(); status(''); };
+  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { view = b.dataset.view; draw(); }));
+
+  // modo de demonstração local (?demo) para conferir o layout sem dados reais do Firebase
+  if (/[?&]demo/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__pbDemo = (d) => { data = d; data.forEach((r, i) => (r.cod = 'R' + (data.length - i))); draw(); };
+  const recorte = () => (filtro === 'itau' ? data.filter((r) => r.respostas.q2 === 'Itaú') : filtro === 'outros' ? data.filter((r) => r.respostas.q2 && r.respostas.q2 !== 'Itaú') : data);
+
+  function draw() {
+    $('#nt').textContent = data.length;
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view || (view.startsWith('r:') && b.dataset.view === 'lista')));
+    if (!data.length) { $('#out').innerHTML = '<div class="empty">Nenhuma resposta ainda. Envie o link do formulário para as pessoas.</div>'; return; }
+    if (view === 'lista') return lista();
+    if (view.startsWith('r:')) return detalhe(data.find((r) => r._doc === view.slice(2)));
+    resultados();
+  }
+
+  function resultados() {
+    const rs = recorte(), n = rs.length, R = (id) => rs.map((r) => r.respostas[id]).filter((v) => v !== undefined && v !== '');
+    const cobr = R('q4').filter((v) => /^Sim/.test(v)).length, conf = R('q9'), pausa = R('q10').filter((v) => /^Sim/.test(v)).length, golpe = R('q7').filter((v) => /^Sim/.test(v)).length;
+    const media = (a) => (a.length ? (a.reduce((s, v) => s + v, 0) / a.length).toFixed(1).replace('.', ',') : '-');
+    let h = `<div class="filters">${[['todos', `Todos (${data.length})`], ['itau', `Clientes Itaú (${data.filter((r) => r.respostas.q2 === 'Itaú').length})`], ['outros', 'Outros bancos']].map(([k, l]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+      <h2>Resumo</h2><div class="grid">
+      <div class="box kpi"><b>${n}</b><span>respostas neste recorte</span></div>
+      <div class="box kpi"><b>${pc(cobr, R('q4').length)}%</b><span>viram cobrança que não reconheceram nos últimos 6 meses</span></div>
+      <div class="box kpi"><b>${pc(golpe, R('q7').length)}%</b><span>já foram vítimas ou sofreram tentativa de golpe</span></div>
+      <div class="box kpi"><b>${media(conf)}</b><span>confiança média numa IA do banco (1 a 5)</span></div>
+      <div class="box kpi"><b>${pc(pausa, R('q10').length)}%</b><span>aceitariam a pausa explicada num Pix suspeito</span></div></div>
+      <h2>Pergunta a pergunta</h2><div class="qs">`;
+    Q.forEach((q, k) => {
+      const vals = R(q.id);
+      h += `<div class="box q"><h3>${k + 1}. ${esc(q.texto)}</h3><div class="meta">${vals.length} resposta(s)${q.tipo === 'multipla' ? ' · podia marcar mais de uma' : ''}</div>`;
+      if (q.tipo === 'unica' || q.tipo === 'multipla') {
+        const c = {}; q.opcoes.forEach((o) => (c[o] = 0));
+        vals.forEach((v) => (Array.isArray(v) ? v : [v]).forEach((o) => (c[o] = (c[o] || 0) + 1)));
+        const max = Math.max(1, ...Object.values(c)), top = Math.max(...Object.values(c));
+        h += Object.entries(c).map(([o, x]) => `<div class="bar ${x === top && x > 0 ? 'top' : ''}"><span>${esc(o)}</span><span class="t"><i style="width:${(x / max) * 100}%"></i></span><span class="v">${pc(x, vals.length)}% <small>(${x})</small></span></div>`).join('');
+      } else if (q.tipo === 'escala') {
+        const c = [1, 2, 3, 4, 5].map((s) => vals.filter((v) => v === s).length), max = Math.max(1, ...c);
+        h += `<div class="avg">${media(vals)} <small class="muted" style="font-size:13px;font-weight:600">de média</small></div>` +
+          c.map((x, s) => `<div class="bar"><span>${s + 1}${s === 0 ? ' · ' + esc(q.min) : s === 4 ? ' · ' + esc(q.max) : ''}</span><span class="t"><i style="width:${(x / max) * 100}%"></i></span><span class="v">${pc(x, vals.length)}% <small>(${x})</small></span></div>`).join('');
+      } else {
+        h += vals.length ? vals.map((v) => `<div class="quote">${esc(v)}</div>`).join('') : '<p class="muted">Nenhum relato ainda.</p>';
+      }
+      h += '</div>';
+    });
+    $('#out').innerHTML = h + '</div>';
+    document.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filtro = b.dataset.f; draw(); }));
+  }
+
+  function lista() {
+    $('#out').innerHTML = `<p class="muted" style="margin:18px 0 10px">Clique numa resposta para ver tudo o que a pessoa respondeu.</p><div class="tbl"><table><thead><tr><th>Código</th><th>Enviada em</th><th>Faixa etária</th><th>Banco</th><th>Cobrança não reconhecida</th><th>Confiança em IA</th><th></th></tr></thead><tbody>
+      ${data.map((r) => `<tr class="click" data-r="${r._doc}"><td><b>${r.cod}</b></td><td>${dt(r.enviadoEm || r.fim)}</td><td>${esc(r.respostas.q1 || '-')}</td><td>${esc(r.respostas.q2 || '-')}</td><td>${esc(r.respostas.q4 || '-')}</td><td>${r.respostas.q9 ?? '-'}</td><td><button class="danger" data-x="${r._doc}">Excluir</button></td></tr>`).join('')}</tbody></table></div>`;
+    document.querySelectorAll('[data-r]').forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('[data-x]')) return; view = 'r:' + tr.dataset.r; draw(); }));
+    document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); excluir(data.find((r) => r._doc === b.dataset.x)); }));
+  }
+
+  function detalhe(r) {
+    if (!r) { view = 'lista'; return draw(); }
+    $('#out').innerHTML = `<div class="row" style="justify-content:space-between;margin-top:20px"><div><button class="b2" id="voltar">← Respostas</button></div><button class="danger" id="del">Excluir esta resposta</button></div>
+      <h2>${r.cod} <span class="muted" style="font-size:14px;font-weight:500">enviada em ${dt(r.enviadoEm || r.fim)}</span></h2>
+      <div class="box"><dl class="det" style="margin:0">${Q.map((q, k) => { const v = r.respostas[q.id]; return `<dt>${k + 1}. ${esc(q.texto)}</dt><dd>${v === undefined || v === '' ? '<span class="muted">Não se aplica ou não respondeu</span>' : esc(Array.isArray(v) ? v.join(', ') : v)}</dd>`; }).join('')}</dl></div>`;
+    $('#voltar').onclick = () => { view = 'lista'; draw(); };
+    $('#del').onclick = () => excluir(r);
+  }
+
+  async function excluir(r) {
+    if (!r || !confirm(`Excluir a resposta ${r.cod} (${dt(r.enviadoEm || r.fim)})? Não dá para desfazer.`)) return;
+    try { await (await fbMod()).excluir(r._doc); data = data.filter((x) => x !== r); view = 'lista'; status('Resposta excluída.'); draw(); }
+    catch (e) { status('Não consegui excluir: ' + ((e && (e.code || e.message)) || e)); }
+  }
+
+  function baixar(nome, txt, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: tipo })); a.download = nome; a.click(); }
+  $('#csv').onclick = () => {
+    const cel = (v) => `"${String(Array.isArray(v) ? v.join('; ') : v ?? '').replace(/"/g, '""')}"`;
+    const linhas = [['Código', 'Enviada em', ...Q.map((q, k) => `${k + 1}. ${q.curto}`)].map(cel).join(';')];
+    data.forEach((r) => linhas.push([r.cod, dt(r.enviadoEm || r.fim), ...Q.map((q) => r.respostas[q.id])].map(cel).join(';')));
+    baixar('respostas-voce-e-o-seu-banco.csv', linhas.join('\r\n'), 'text/csv;charset=utf-8');
+  };
+  $('#sint').onclick = () => {
+    const n = data.length, L = [`# Resultados do formulário "Você e o seu banco"`, '', `${n} respostas, exportadas em ${new Date().toLocaleString('pt-BR')}. ${data.filter((r) => r.respostas.q2 === 'Itaú').length} são de clientes Itaú.`, ''];
+    Q.forEach((q, k) => {
+      const vals = data.map((r) => r.respostas[q.id]).filter((v) => v !== undefined && v !== '');
+      L.push(`## ${k + 1}. ${q.texto}`, '', `${vals.length} respostas.`, '');
+      if (q.tipo === 'unica' || q.tipo === 'multipla') { const c = {}; q.opcoes.forEach((o) => (c[o] = 0)); vals.forEach((v) => (Array.isArray(v) ? v : [v]).forEach((o) => (c[o] = (c[o] || 0) + 1))); Object.entries(c).forEach(([o, x]) => L.push(`- ${o}: ${x} (${pc(x, vals.length)}%)`)); }
+      else if (q.tipo === 'escala') { const m = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : 0; L.push(`Média: ${m.toFixed(2)}`); [1, 2, 3, 4, 5].forEach((s) => L.push(`- ${s}: ${vals.filter((v) => v === s).length}`)); }
+      else vals.forEach((v) => L.push(`- "${String(v).replace(/\n+/g, ' ')}"`));
+      L.push('');
+    });
+    L.push('## Respostas individuais', '');
+    data.forEach((r) => L.push(`- ${r.cod} (${dt(r.enviadoEm || r.fim)}): ` + Q.map((q, k) => `${k + 1}=${Array.isArray(r.respostas[q.id]) ? r.respostas[q.id].join('/') : r.respostas[q.id] ?? '-'}`).join(' | ')));
+    baixar(`sintese-pesquisa-banco-${new Date().toISOString().slice(0, 10)}.md`, L.join('\n'), 'text/markdown;charset=utf-8');
+  };
+})();
+</script>
+</body>
+</html>
