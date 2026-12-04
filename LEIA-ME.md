@@ -51,7 +51,7 @@ Para preencher o nome da pessoa automaticamente, acrescente `?p=Nome` no fim do 
 
 Quando a pessoa termina o teste, as respostas vão sozinhas para o Firebase (Cloud Firestore), na coleção `respostas`. Se a internet falhar, aparece a opção de mandar o arquivo pelo WhatsApp, baixar o arquivo ou copiar um código.
 
-Para ver os resultados, abra o `painel.html` e toque em **Entrar com Google e buscar respostas**. O botão **Baixar síntese para análise** gera um arquivo `.md` com todas as métricas, o mapa de calor resumido e o detalhe de cada participante, pronto para ser analisado pelo Claude. Só a conta liberada nas regras do banco consegue ler. Arquivos e códigos recebidos pelo WhatsApp também podem ser carregados no painel.
+Para ver os resultados, abra o `painel.html` e toque em **Entrar com Google e buscar respostas**. O botão **Baixar síntese para análise** gera um arquivo `.md` com todas as métricas, o mapa de calor resumido e o detalhe de cada participante. Só a conta liberada nas regras do banco consegue ler. Arquivos e códigos recebidos pelo WhatsApp também podem ser carregados no painel.
 
 ### Configuração do Firebase (uma vez só)
 

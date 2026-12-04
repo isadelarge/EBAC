@@ -469,7 +469,7 @@
       if (r.incomodou) L.push(`Mais incomodou: "${md(r.incomodou)}"`, '');
       const obs = (notes['obs-' + r.id] || {}).d; if (obs) L.push(`Notas do observador: ${md(obs)}`, '');
     });
-    L.push('## Pedido de análise', '', 'Com base nestes dados, identifique os principais problemas de usabilidade com severidade, compare com as personas e os needs statements, aponte o que funcionou e sugira as melhorias para a próxima iteração do protótipo. Considere que a amostra é pequena.', '');
+    L.push('## Próximos passos da análise', '', 'Identificar os principais problemas de usabilidade com severidade, comparar com as personas e os needs statements, apontar o que funcionou e definir as melhorias para a próxima iteração do protótipo, considerando que a amostra é pequena.', '');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + L.join('\n')], { type: 'text/markdown;charset=utf-8' }));
     a.download = `sintese-teste-usabilidade-${new Date().toISOString().slice(0, 10)}.md`;
